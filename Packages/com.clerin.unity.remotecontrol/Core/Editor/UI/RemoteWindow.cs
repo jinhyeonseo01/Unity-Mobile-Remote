@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
@@ -11,14 +13,22 @@ namespace Clerin.UnityRemote
     /// <summary>One narrow panel: what is the phone doing, and the one thing to do next.</summary>
     sealed class RemoteWindow : EditorWindow
     {
-        Label m_Title, m_Detail, m_Stats;
-        HelpBox m_Hint;
+        Label m_Title, m_Detail, m_Stats, m_VideoSummary, m_Facts;
+        Foldout m_Environment;
+        VisualElement m_Problems, m_Custom;
         Button m_Action;
+        string m_ShownProblems;
+        double m_NextCheck;
         Task m_Install;
         string m_InstallError;
 
         [MenuItem("Window/Unity Remote")]
-        public static void Open() => GetWindow<RemoteWindow>("Unity Remote").minSize = new Vector2(260, 320);
+        public static void Open()
+        {
+            // Beside the Inspector: in front of the game, the window would keep Unity from rendering it.
+            var inspector = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
+            GetWindow<RemoteWindow>("Unity Remote", true, inspector).minSize = new Vector2(260, 320);
+        }
 
         static string ApkPath
         {
@@ -31,19 +41,15 @@ namespace Clerin.UnityRemote
 
         void CreateGUI()
         {
-            var root = rootVisualElement;
-            root.style.paddingLeft = root.style.paddingRight = root.style.paddingTop = 12;
+            // A window that is too low scrolls; otherwise the layout squeezes its content together.
+            var root = new ScrollView();
+            root.contentContainer.style.paddingLeft = root.contentContainer.style.paddingRight = 12;
+            root.contentContainer.style.paddingTop = root.contentContainer.style.paddingBottom = 12;
+            rootVisualElement.Add(root);
             m_Title = new Label { style = { fontSize = 15, unityFontStyleAndWeight = FontStyle.Bold, whiteSpace = WhiteSpace.Normal } };
             m_Detail = new Label { style = { marginTop = 4, whiteSpace = WhiteSpace.Normal } };
             m_Action = new Button(OnAction) { style = { height = 32, marginTop = 10, marginLeft = 0, marginRight = 0 } };
             m_Stats = new Label { style = { marginTop = 10, whiteSpace = WhiteSpace.Normal } };
-            m_Hint = new HelpBox("", HelpBoxMessageType.Info) { style = { marginTop = 10, marginLeft = 0, marginRight = 0 } };
-            var quality = new EnumField("Video quality", RemoteSettings.Quality)
-            {
-                tooltip = "Lower it if the picture stutters. Applies from the next Play.",
-                style = { marginTop = 12 },
-            };
-            quality.RegisterValueChangedCallback(e => RemoteSettings.Quality = (VideoQuality)e.newValue);
             var view = new EnumField("Show phone in", RemoteSettings.View)
             {
                 tooltip = "The Device Simulator also gives the game the phone's safe area, orientation, model and language. " +
@@ -58,10 +64,10 @@ namespace Clerin.UnityRemote
             root.Add(m_Detail);
             root.Add(m_Action);
             root.Add(m_Stats);
-            root.Add(m_Hint);
-            root.Add(quality);
+            AddEnvironment(root);
+            AddVideoSettings(root);
             root.Add(view);
-            root.Add(Setting("Phone sensors", "Accelerometer, gyroscope, gravity, linear acceleration and attitude.",
+            root.Add(Setting("Phone sensors", "Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light and proximity.",
                 RemoteSettings.Sensors, v => RemoteSettings.Sensors = v));
             root.Add(Setting("Pause with app", "Leaving the app on the phone pauses the game and calls OnApplicationPause, like on Android.",
                 RemoteSettings.PauseWithApp, v => RemoteSettings.PauseWithApp = v));
@@ -71,6 +77,66 @@ namespace Clerin.UnityRemote
             Refresh();
         }
 
+        void AddEnvironment(VisualElement root)
+        {
+            m_Environment = new Foldout { value = false, style = { marginTop = 10 } };
+            m_Facts = new Label { style = { whiteSpace = WhiteSpace.Normal } };
+            m_Environment.Add(m_Facts);
+            m_Problems = new VisualElement();
+            root.Add(m_Environment);
+            root.Add(m_Problems);
+        }
+
+        void AddVideoSettings(VisualElement root)
+        {
+            var preset = new EnumField("Video", RemoteSettings.Preset)
+            {
+                tooltip = "Smooth: 1080, 120 fps.\nBalanced: 1080, 60 fps.\nSharp: the phone's own resolution, 60 fps.\nChanges apply at once, also while playing.",
+                style = { marginTop = 12 },
+            };
+            m_VideoSummary = new Label { style = { marginLeft = 3, marginBottom = 4, opacity = 0.7f, whiteSpace = WhiteSpace.Normal } };
+            m_Custom = new VisualElement { style = { marginLeft = 15 } };
+            var custom = RemoteSettings.CustomVideo;
+            m_Custom.Add(Choice("Resolution", "Length of the short side. Original is the phone's own.", new List<int> { 720, 1080, VideoSettings.Original }, custom.ShortSide,
+                v => v == VideoSettings.Original ? "Original" : v.ToString(),
+                v => RemoteSettings.CustomVideo = new VideoSettings(v, RemoteSettings.CustomVideo.Fps, RemoteSettings.CustomVideo.Megabits)));
+            m_Custom.Add(Choice("Frame rate", "Never more than the phone's display shows.", new List<int> { 30, 60, 120 }, custom.Fps, v => v + " fps",
+                v => RemoteSettings.CustomVideo = new VideoSettings(RemoteSettings.CustomVideo.ShortSide, v, RemoteSettings.CustomVideo.Megabits)));
+            var bitrate = new IntegerField("Bitrate (Mbps)")
+            {
+                value = custom.Megabits,
+                isDelayed = true,
+                tooltip = $"0 chooses from resolution and frame rate. Otherwise {VideoSettings.MinMegabits} to {VideoSettings.MaxMegabits}. It still drops by itself when the cable is slow.",
+            };
+            bitrate.RegisterValueChangedCallback(e =>
+            {
+                var value = e.newValue <= 0 ? 0 : Mathf.Clamp(e.newValue, VideoSettings.MinMegabits, VideoSettings.MaxMegabits);
+                bitrate.SetValueWithoutNotify(value);
+                RemoteSettings.CustomVideo = new VideoSettings(RemoteSettings.CustomVideo.ShortSide, RemoteSettings.CustomVideo.Fps, value);
+                Refresh();
+            });
+            m_Custom.Add(bitrate);
+            preset.RegisterValueChangedCallback(e =>
+            {
+                RemoteSettings.Preset = (VideoPreset)e.newValue;
+                Refresh();
+            });
+            root.Add(preset);
+            root.Add(m_Custom);
+            root.Add(m_VideoSummary);
+        }
+
+        PopupField<int> Choice(string label, string tooltip, List<int> choices, int value, Func<int, string> format, Action<int> changed)
+        {
+            var field = new PopupField<int>(label, choices, choices.Contains(value) ? value : choices[1], format, format) { tooltip = tooltip };
+            field.RegisterValueChangedCallback(e =>
+            {
+                changed(e.newValue);
+                Refresh();
+            });
+            return field;
+        }
+
         static Toggle Setting(string label, string tooltip, bool value, Action<bool> changed)
         {
             var toggle = new Toggle(label) { value = value, tooltip = tooltip };
@@ -78,21 +144,42 @@ namespace Clerin.UnityRemote
             return toggle;
         }
 
-        /// <summary>The most important thing that keeps the game from looking or behaving as on the phone.</summary>
-        static string Hint
+        void RefreshVideoSettings()
         {
-            get
+            var device = RemoteHost.Device;
+            var video = RemoteSettings.Video;
+            if (device != null)
+                video = video.LimitTo(device.RefreshRate);
+            m_Custom.style.display = RemoteSettings.Preset == VideoPreset.Custom ? DisplayStyle.Flex : DisplayStyle.None;
+            if (device == null)
             {
-                if (RemoteHost.Status < RemoteStatus.Connected)
-                    return null;
-                if (RemoteHost.ViewHidden)
-                    return "Another tab covers the game, so Unity does not render it. Bring the Simulator or Game tab to the front.";
-                if (RemoteSettings.View == RemoteView.DeviceSimulator && PhoneView.SimulatorError != null)
-                    return "This Unity version's Device Simulator cannot be controlled; using the Game view. " + PhoneView.SimulatorError;
-                if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
-                    return "The build target is not Android, so UNITY_ANDROID code and Android texture formats are not in use" +
-                        (RemoteSettings.MatchQuality && PhoneView.AndroidQuality < 0 ? ", and this project leaves its Android quality level out of the current target." : ".");
-                return null;
+                m_VideoSummary.text = $"{(video.ShortSide == VideoSettings.Original ? "Phone resolution" : video.ShortSide.ToString())}  ·  {video.Fps} fps";
+                return;
+            }
+            var size = video.EncodeSize(device.Width, device.Height);
+            m_VideoSummary.text = $"{size.x}×{size.y}  ·  {video.Fps} fps  ·  up to {video.MaxBitrate(size) / 1e6f:0} Mbps";
+        }
+
+        void RefreshEnvironment()
+        {
+            var problems = EnvironmentChecks.Find();
+            m_Environment.text = problems.Count == 0 ? "Environment: OK" : problems.Count == 1 ? "Environment: 1 note" : $"Environment: {problems.Count} notes";
+            var device = RemoteHost.Device;
+            m_Facts.text = $"Graphics: {SystemInfo.graphicsDeviceType}\nEncoder: {EnvironmentChecks.EncoderName ?? "none"}\nBuild target: {EditorUserBuildSettings.activeBuildTarget}" +
+                (device == null ? "" : $"\nPhone: {device.Os}\nDisplay: {device.Width}×{device.Height}, {RemoteHost.Environment?.RefreshRate ?? device.RefreshRate:0} Hz" +
+                    $"\nDecoder: {device.Decoder}");
+
+            // Rebuilding the boxes while nothing changed would swallow clicks on their buttons.
+            var shown = string.Join("\n", problems.Select(p => p.Text + p.FixLabel));
+            if (shown == m_ShownProblems)
+                return;
+            m_ShownProblems = shown;
+            m_Problems.Clear();
+            foreach (var problem in problems)
+            {
+                m_Problems.Add(new HelpBox(problem.Text, problem.Blocking ? HelpBoxMessageType.Error : HelpBoxMessageType.Info) { style = { marginLeft = 0, marginRight = 0 } });
+                if (problem.FixLabel != null)
+                    m_Problems.Add(new Button(problem.Fix) { text = problem.FixLabel, style = { marginLeft = 0, marginRight = 0, marginBottom = 6 } });
             }
         }
 
@@ -119,9 +206,12 @@ namespace Clerin.UnityRemote
             m_Action.text = action ?? "";
             m_Action.style.display = action == null ? DisplayStyle.None : DisplayStyle.Flex;
 
-            var hint = Hint;
-            m_Hint.text = hint ?? "";
-            m_Hint.style.display = hint == null ? DisplayStyle.None : DisplayStyle.Flex;
+            RefreshVideoSettings();
+            if (EditorApplication.timeSinceStartup >= m_NextCheck)
+            {
+                m_NextCheck = EditorApplication.timeSinceStartup + 1;
+                RefreshEnvironment();
+            }
 
             var video = RemoteHost.Video;
             var report = video?.Latency.Report() ?? default;

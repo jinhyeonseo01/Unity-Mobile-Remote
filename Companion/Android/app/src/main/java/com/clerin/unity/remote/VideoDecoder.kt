@@ -86,7 +86,7 @@ class VideoDecoder(private val events: Events, private val refreshPeriodNs: () -
             return null
         }
         if (useLowLatency) {
-            val name = lowLatencyDecoder()
+            val name = hardware?.name
             if (name != null) {
                 try {
                     return Session(MediaCodec.createByCodecName(name), format(headers, true), target)
@@ -110,16 +110,6 @@ class VideoDecoder(private val events: Events, private val refreshPeriodNs: () -
                 setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
             }
         }
-
-    private fun lowLatencyDecoder(): String? {
-        val decoders = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.filter {
-            !it.isEncoder && MIME in it.supportedTypes && !it.name.startsWith("OMX.google") && !it.name.startsWith("c2.android")
-        }
-        val capable = decoders.filter {
-            Build.VERSION.SDK_INT >= 30 && it.getCapabilitiesForType(MIME).isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)
-        }
-        return (capable.find { it.name.endsWith("low_latency") } ?: capable.firstOrNull() ?: decoders.firstOrNull())?.name
-    }
 
     private inner class Session(private val codec: MediaCodec, format: MediaFormat, target: Surface) {
         private val captured = LongArray(RING)
@@ -199,6 +189,28 @@ class VideoDecoder(private val events: Events, private val refreshPeriodNs: () -
     companion object {
         private const val TAG = "UnityRemote"
         private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
+
+        /** The decoder to try first; one that returns every picture at once if the phone has it. */
+        val hardware: MediaCodecInfo? by lazy {
+            val decoders = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.filter {
+                !it.isEncoder && MIME in it.supportedTypes && !it.name.startsWith("OMX.google") && !it.name.startsWith("c2.android")
+            }
+            val capable = decoders.filter(::isLowLatency)
+            capable.find { it.name.endsWith("low_latency") } ?: capable.firstOrNull() ?: decoders.firstOrNull()
+        }
+
+        val hasLowLatency get() = hardware?.let(::isLowLatency) == true
+
+        private fun isLowLatency(codec: MediaCodecInfo) = Build.VERSION.SDK_INT >= 30 &&
+            codec.getCapabilitiesForType(MIME).isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)
+
+        /** Highest frame rate the decoder promises for this size, or 0 when it does not take it. */
+        fun maxFps(width: Int, height: Int): Float = try {
+            hardware?.getCapabilitiesForType(MIME)?.videoCapabilities?.getSupportedFrameRatesFor(width, height)?.upper?.toFloat() ?: 0f
+        } catch (_: IllegalArgumentException) {
+            0f
+        }
+
         private const val INPUT_TIMEOUT_US = 50_000L
         private const val RING = 64
 

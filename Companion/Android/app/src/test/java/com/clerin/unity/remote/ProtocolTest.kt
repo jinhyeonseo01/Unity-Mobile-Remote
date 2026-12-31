@@ -36,7 +36,7 @@ class ProtocolTest {
 
     @Test
     fun environmentBytesMatchTheEditor() =
-        assertArrayEquals(hex("05006b6f2d4b5202"), payload(Message(Protocol.ENVIRONMENT).str("ko-KR").u8(2)))
+        assertArrayEquals(hex("05006b6f2d4b5202010000f042"), payload(PhoneSettings.message("ko-KR", 2, true, 120f)))
 
     private fun body(text: String) = ByteBuffer.wrap(hex(text)).order(ByteOrder.LITTLE_ENDIAN)
 

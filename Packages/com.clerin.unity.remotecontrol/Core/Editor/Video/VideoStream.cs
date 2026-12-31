@@ -13,8 +13,6 @@ namespace Clerin.UnityRemote
     /// </summary>
     sealed class VideoStream : IDisposable
     {
-        public const int Fps = 60;
-        const int k_MaxShortSide = 1080;
         const int k_MaxPacket = 8 * 1024 * 1024;
 
         struct FrameTimes
@@ -24,7 +22,6 @@ namespace Clerin.UnityRemote
 
         readonly Connection m_Connection;
         readonly ClockSync m_Clock;
-        readonly int m_MaxBitrate;
         readonly CommandBuffer m_Commands = new CommandBuffer { name = "Unity Remote" };
         readonly Dictionary<ulong, FrameTimes> m_Times = new Dictionary<ulong, FrameTimes>();
         readonly byte[] m_Packet = new byte[k_MaxPacket];
@@ -37,12 +34,14 @@ namespace Clerin.UnityRemote
         IntPtr m_FramePointer;
         ulong m_FrameId;
         long m_NextCaptureUs;
+        VideoSettings m_Settings;
+        bool m_SettingsChanged;
 
-        public VideoStream(Connection connection, ClockSync clock, int maxBitrate)
+        public VideoStream(Connection connection, ClockSync clock, VideoSettings settings)
         {
             m_Connection = connection;
             m_Clock = clock;
-            m_MaxBitrate = maxBitrate;
+            m_Settings = settings;
         }
 
         public LatencyStats Latency { get; } = new LatencyStats();
@@ -54,11 +53,18 @@ namespace Clerin.UnityRemote
         public bool IsOpen => m_Connection.IsOpen;
         public bool Owns(Connection connection) => m_Connection == connection;
 
-        internal static Vector2Int EncodeSize(int width, int height)
+        /// <summary>May change while streaming; the next frame starts a new encoder.</summary>
+        public VideoSettings Settings
         {
-            var scale = Mathf.Min(1f, k_MaxShortSide / (float)Mathf.Min(width, height));
-            // H.264 needs even sizes.
-            return new Vector2Int(Mathf.Max(2, Mathf.RoundToInt(width * scale / 2) * 2), Mathf.Max(2, Mathf.RoundToInt(height * scale / 2) * 2));
+            get => m_Settings;
+            set
+            {
+                if (value.Equals(m_Settings))
+                    return;
+                m_Settings = value;
+                m_SettingsChanged = true;
+                Error = null;
+            }
         }
 
         /// <summary>Call right after the game rendered a frame.</summary>
@@ -77,8 +83,9 @@ namespace Clerin.UnityRemote
             if (!m_Connection.IsOpen || Error != null)
                 return;
             var now = ClockSync.NowUs();
-            // Accept a frame slightly early so a game running at exactly 60 fps is not halved.
-            if (now < m_NextCaptureUs - 1_000_000 / Fps / 4)
+            var interval = 1_000_000 / m_Settings.Fps;
+            // Accept a frame slightly early so a game running at exactly this rate is not halved.
+            if (now < m_NextCaptureUs - interval / 4)
                 return;
             if (!(view != null ? Prepare(view.width, view.height) : Prepare(Screen.width, Screen.height)))
                 return;
@@ -87,7 +94,7 @@ namespace Clerin.UnityRemote
                 Skipped++;
                 return;
             }
-            m_NextCaptureUs = Math.Max(m_NextCaptureUs + 1_000_000 / Fps, now);
+            m_NextCaptureUs = Math.Max(m_NextCaptureUs + interval, now);
 
             if (view == null)
                 ScreenCapture.CaptureScreenshotIntoRenderTexture(m_Screen);
@@ -104,11 +111,13 @@ namespace Clerin.UnityRemote
 
         bool Prepare(int width, int height)
         {
-            if (m_Screen != null && m_Screen.width == width && m_Screen.height == height)
+            if (!m_SettingsChanged && m_Screen != null && m_Screen.width == width && m_Screen.height == height)
                 return true;
             Release();
-            var size = EncodeSize(width, height);
-            m_Encoder = NativeEncoder.Create(size.x, size.y, Fps, m_MaxBitrate, out var error);
+            m_SettingsChanged = false;
+            var size = m_Settings.EncodeSize(width, height);
+            var bitrate = m_Settings.MaxBitrate(size);
+            m_Encoder = NativeEncoder.Create(size.x, size.y, m_Settings.Fps, bitrate, out var error);
             if (m_Encoder == null)
             {
                 Error = error;
@@ -119,7 +128,8 @@ namespace Clerin.UnityRemote
             m_Screen = CreateTexture(width, height);
             m_Frame = CreateTexture(size.x, size.y);
             m_FramePointer = m_Frame.GetNativeTexturePtr();
-            m_Flow = new FlowControl(m_MaxBitrate, Fps);
+            m_Flow = new FlowControl(bitrate, m_Settings.Fps);
+            Latency.Clear();
             lock (m_Times)
                 m_Times.Clear();
 

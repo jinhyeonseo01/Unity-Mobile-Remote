@@ -2,8 +2,6 @@ using UnityEditor;
 
 namespace Clerin.UnityRemote
 {
-    enum VideoQuality { Low, Medium, High }
-
     enum RemoteView { DeviceSimulator, GameView, DoNotChange }
 
     /// <summary>Per-user preferences; nothing is written into the project.</summary>
@@ -11,11 +9,25 @@ namespace Clerin.UnityRemote
     {
         const string k_Prefix = "Clerin.UnityRemote.";
 
-        public static VideoQuality Quality
+        public static VideoPreset Preset
         {
-            get => (VideoQuality)EditorPrefs.GetInt(k_Prefix + "Quality", (int)VideoQuality.High);
-            set => EditorPrefs.SetInt(k_Prefix + "Quality", (int)value);
+            get => (VideoPreset)EditorPrefs.GetInt(k_Prefix + "Preset", (int)VideoPreset.Balanced);
+            set => EditorPrefs.SetInt(k_Prefix + "Preset", (int)value);
         }
+
+        public static VideoSettings CustomVideo
+        {
+            get => new VideoSettings(EditorPrefs.GetInt(k_Prefix + "ShortSide", 1080), EditorPrefs.GetInt(k_Prefix + "Fps", 60),
+                EditorPrefs.GetInt(k_Prefix + "Megabits", 0));
+            set
+            {
+                EditorPrefs.SetInt(k_Prefix + "ShortSide", value.ShortSide);
+                EditorPrefs.SetInt(k_Prefix + "Fps", value.Fps);
+                EditorPrefs.SetInt(k_Prefix + "Megabits", value.Megabits);
+            }
+        }
+
+        public static VideoSettings Video => VideoSettings.For(Preset, CustomVideo);
 
         /// <summary>Which editor view takes the phone's shape during Play Mode.</summary>
         public static RemoteView View
@@ -34,12 +46,5 @@ namespace Clerin.UnityRemote
 
         static bool Get(string name) => EditorPrefs.GetBool(k_Prefix + name, true);
         static void Set(string name, bool value) => EditorPrefs.SetBool(k_Prefix + name, value);
-
-        public static int MaxBitrate => Quality switch
-        {
-            VideoQuality.Low => 8_000_000,
-            VideoQuality.Medium => 14_000_000,
-            _ => 24_000_000,
-        };
     }
 }

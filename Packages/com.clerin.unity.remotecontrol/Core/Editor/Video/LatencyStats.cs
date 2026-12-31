@@ -41,6 +41,13 @@ namespace Clerin.UnityRemote
                 };
         }
 
+        /// <summary>Start over, so that numbers of different sizes and rates do not mix.</summary>
+        public void Clear()
+        {
+            lock (m_Lock)
+                m_Count = 0;
+        }
+
         public LatencyReport Report()
         {
             lock (m_Lock)

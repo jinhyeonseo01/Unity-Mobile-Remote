@@ -31,6 +31,8 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     private lateinit var status: View
     private lateinit var title: TextView
     private lateinit var detail: TextView
+    private lateinit var facts: TextView
+    private lateinit var problems: TextView
     private lateinit var notice: TextView
 
     private val client = RemoteClient(this)
@@ -54,7 +56,10 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sensors = SensorSender(this, client::send)
-        settings = PhoneSettings(this) { client.send(settings.message()) }
+        settings = PhoneSettings(this) {
+            client.send(settings.message())
+            runOnUiThread(::updateChecks)
+        }
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -133,6 +138,18 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
             setTextColor(0xffb0b0b0.toInt())
             setPadding(0, dp(8), 0, 0)
         }
+        facts = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xff808080.toInt())
+            setPadding(0, dp(32), 0, 0)
+        }
+        problems = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xffffc04d.toInt())
+            setPadding(0, dp(8), 0, 0)
+        }
         status = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -141,6 +158,8 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
             isClickable = true // no touches reach the game behind it
             addView(title)
             addView(detail)
+            addView(facts)
+            addView(problems)
         }
         notice = TextView(this).apply {
             textSize = 14f
@@ -220,9 +239,23 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         video.layoutParams = params
     }
 
+    /** Whether this phone can show the game without extra delay. Only visible while no game is. */
+    private fun updateChecks() {
+        val hz = Math.round(settings.refreshRate)
+        val fastest = Math.round(1e9 / refreshPeriodNs).toInt()
+        facts.text = getString(R.string.phone_facts, Build.VERSION.RELEASE, hz)
+        problems.text = listOfNotNull(
+            if (VideoDecoder.hasLowLatency) null else getString(R.string.no_low_latency),
+            if (settings.powerSave) getString(R.string.power_save) else null,
+            if (hz < fastest - 1) getString(R.string.slow_display, hz, fastest) else null,
+        ).joinToString("\n")
+        problems.visibility = if (problems.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun showStatus(titleText: String, detailText: String) {
         title.text = titleText
         detail.text = detailText
+        updateChecks()
         status.visibility = View.VISIBLE
         showingVideo = false
     }
@@ -293,6 +326,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         message.str(Build.MANUFACTURER).str(Build.MODEL)
             .str("Android OS ${Build.VERSION.RELEASE} / API-${Build.VERSION.SDK_INT}")
             .i32((memory.totalMem / (1024 * 1024)).toInt()).str("")
+            .str(VideoDecoder.hardware?.name ?: "").u8(if (VideoDecoder.hasLowLatency) 1 else 0).f32(VideoDecoder.maxFps(width, height))
         info = message
         client.sendDeviceInfo()
     }

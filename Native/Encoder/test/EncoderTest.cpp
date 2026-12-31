@@ -1,5 +1,6 @@
 // Encodes a moving pattern from a real D3D12 or D3D11 device, paced like a game, and reports latency.
 // Usage: encoder_test <d3d12|d3d11> <width> <height> <fps> <seconds> <bitrate> [output.h264]
+//        encoder_test restart <d3d12|d3d11> <width> <height> <count>   fails when graphics memory is not given back
 #include "FrameSource.h"
 
 #include <algorithm>
@@ -160,16 +161,60 @@ double ProcessCpuSeconds() {
     return t(k) + t(u);
 }
 
+double GpuMemoryMb() {
+    ComPtr<IDXGIAdapter3> adapter;
+    DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+    if (SUCCEEDED(PickAdapter().As(&adapter))) adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info);
+    return info.CurrentUsage / 1048576.0;
+}
+
+std::unique_ptr<TestDevice> MakeDevice(const char* api, int width, int height) {
+    if (!strcmp(api, "d3d11")) return std::make_unique<TestD3D11>(width, height);
+    return std::make_unique<TestD3D12>(width, height);
+}
+
+// A new resolution, frame rate or orientation replaces the encoder while the editor's device lives on.
+int Restart(const char* api, int width, int height, int count) {
+    MFStartup(MF_VERSION, MFSTARTUP_LITE);  // the editor uses Media Foundation too, so it never shuts down completely
+    auto device = MakeDevice(api, width, height);
+    auto run = [&] {
+        H264Encoder encoder;
+        auto source = device->Source();
+        EncoderConfig config;
+        config.adapter = source->Adapter();
+        config.width = width;
+        config.height = height;
+        if (!encoder.Start(config) || !source->Open(encoder)) return printf("FAIL %s\n", encoder.Error().c_str()), false;
+        Packet packet;
+        for (int i = 0; i < 3; i++) {
+            const int slot = encoder.AcquireSlot();
+            std::function<bool()> wait;
+            if (slot < 0 || !source->Copy(slot, device->Texture(i), wait)) return puts("FAIL copy"), false;
+            encoder.Submit(slot, i, NowUs(), wait);
+            if (!encoder.WaitPacket(2000, packet)) return puts("FAIL no picture"), false;
+        }
+        source.reset();
+        return true;
+    };
+    if (!run()) return 1;  // the driver keeps some memory after its first use
+    const double before = GpuMemoryMb();
+    const int64_t start = NowUs();
+    for (int i = 0; i < count; i++)
+        if (!run()) return 1;
+    const double each = (NowUs() - start) / 1000.0 / count, grown = GpuMemoryMb() - before;
+    printf("restart %s %dx%d x%d | %.0f ms each | memory %.0f MB, grown by %.1f MB\n", api, width, height, count, each, before, grown);
+    return grown < 40 ? 0 : 1;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 7) return puts("encoder_test <d3d12|d3d11> <width> <height> <fps> <seconds> <bitrate> [file]"), 2;
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (argc == 6 && !strcmp(argv[1], "restart")) return Restart(argv[2], atoi(argv[3]), atoi(argv[4]), atoi(argv[5]));
+    if (argc < 7) return puts("encoder_test <d3d12|d3d11> <width> <height> <fps> <seconds> <bitrate> [file]"), 2;
     timeBeginPeriod(1);
     const int width = atoi(argv[2]), height = atoi(argv[3]), fps = atoi(argv[4]), seconds = atoi(argv[5]);
-    std::unique_ptr<TestDevice> device;
-    if (!strcmp(argv[1], "d3d11")) device = std::make_unique<TestD3D11>(width, height);
-    else device = std::make_unique<TestD3D12>(width, height);
+    auto device = MakeDevice(argv[1], width, height);
 
     H264Encoder encoder;
     auto source = device->Source();

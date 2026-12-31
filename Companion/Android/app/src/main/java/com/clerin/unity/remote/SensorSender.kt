@@ -35,6 +35,8 @@ class SensorSender(context: Context, private val send: (Message) -> Unit) : Sens
                 message.f32(quaternion[1]).f32(quaternion[2]).f32(quaternion[3]).f32(quaternion[0])
             }
             Sensor.TYPE_GYROSCOPE -> message.f32(v[0]).f32(v[1]).f32(v[2]).f32(0f)
+            Sensor.TYPE_MAGNETIC_FIELD -> message.f32(v[0]).f32(v[1]).f32(v[2]).f32(0f)
+            Sensor.TYPE_LIGHT, Sensor.TYPE_PROXIMITY -> message.f32(v[0]).f32(0f).f32(0f).f32(0f)
             // Unity measures acceleration in g, pointing the other way.
             else -> message.f32(-v[0] / G).f32(-v[1] / G).f32(-v[2] / G).f32(0f)
         }
@@ -54,6 +56,9 @@ class SensorSender(context: Context, private val send: (Message) -> Unit) : Sens
             Sensor.TYPE_GRAVITY,
             Sensor.TYPE_LINEAR_ACCELERATION,
             Sensor.TYPE_ROTATION_VECTOR,
+            Sensor.TYPE_MAGNETIC_FIELD,
+            Sensor.TYPE_LIGHT,
+            Sensor.TYPE_PROXIMITY,
         )
     }
 }

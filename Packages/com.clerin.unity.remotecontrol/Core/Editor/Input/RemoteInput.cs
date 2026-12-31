@@ -23,7 +23,7 @@ namespace Clerin.UnityRemote
         readonly List<RemoteTouch> m_Frame = new List<RemoteTouch>();
         readonly Dictionary<byte, (int id, Vector2 start)> m_Active = new Dictionary<byte, (int, Vector2)>();
         readonly ConcurrentQueue<RemoteKey> m_Keys = new ConcurrentQueue<RemoteKey>();
-        readonly InputDevice[] m_SensorDevices = new InputDevice[5];
+        readonly InputDevice[] m_SensorDevices = new InputDevice[8];
 
         readonly InputSettings m_UserSettings;
         readonly InputSettings m_SessionSettings;
@@ -63,6 +63,9 @@ namespace Clerin.UnityRemote
                 m_SensorDevices[(int)RemoteSensor.Gravity] = Add<GravitySensor>();
                 m_SensorDevices[(int)RemoteSensor.LinearAcceleration] = Add<LinearAccelerationSensor>();
                 m_SensorDevices[(int)RemoteSensor.Attitude] = Add<AttitudeSensor>();
+                m_SensorDevices[(int)RemoteSensor.MagneticField] = Add<MagneticFieldSensor>();
+                m_SensorDevices[(int)RemoteSensor.Light] = Add<LightSensor>();
+                m_SensorDevices[(int)RemoteSensor.Proximity] = Add<ProximitySensor>();
             }
 
             InputSystem.onEvent += OnEvent;
@@ -233,6 +236,9 @@ namespace Clerin.UnityRemote
                 case GravitySensor d: Queue(d, d.gravity, (Vector3)v, time); break;
                 case LinearAccelerationSensor d: Queue(d, d.acceleration, (Vector3)v, time); break;
                 case AttitudeSensor d: Queue(d, d.attitude, new Quaternion(v.x, v.y, v.z, v.w), time); break;
+                case MagneticFieldSensor d: Queue(d, d.magneticField, (Vector3)v, time); break;
+                case LightSensor d: Queue(d, d.lightLevel, v.x, time); break;
+                case ProximitySensor d: Queue(d, d.distance, v.x, time); break;
             }
         }
 

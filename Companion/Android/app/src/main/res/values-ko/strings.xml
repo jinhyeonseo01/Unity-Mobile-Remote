@@ -12,4 +12,8 @@
     <string name="app_outdated_detail">에디터의 Window &gt; Unity Remote에서 Update app을 누르세요.</string>
     <string name="editor_outdated">Unity 패키지를 업데이트하세요</string>
     <string name="editor_outdated_detail">이 앱이 프로젝트의 패키지보다 새 버전입니다.</string>
+    <string name="phone_facts">Android %1$s  ·  %2$dHz</string>
+    <string name="no_low_latency">저지연 영상 디코더가 없는 휴대폰이라 화면이 조금 늦을 수 있습니다.</string>
+    <string name="power_save">절전 모드가 켜져 있습니다. 화면이 느려질 수 있습니다.</string>
+    <string name="slow_display">화면이 %2$dHz가 아닌 %1$dHz로 동작 중입니다.</string>
 </resources>

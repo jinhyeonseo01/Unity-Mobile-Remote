@@ -30,11 +30,16 @@ namespace Clerin.UnityRemote
     {
         public string Locale;
         public NetworkReachability Network;
+        public bool PowerSave;
+        /// <summary>What the display runs at now; settings and power saving can hold it below its maximum.</summary>
+        public float RefreshRate;
 
         public static PhoneEnvironment Read(WireReader r) => new PhoneEnvironment
         {
             Locale = r.Str(),
             Network = (NetworkReachability)Mathf.Clamp(r.U8(), 0, 2),
+            PowerSave = r.U8() != 0,
+            RefreshRate = r.F32(),
         };
 
         /// <summary>What Application.systemLanguage would return on the phone.</summary>
@@ -79,6 +84,9 @@ namespace Clerin.UnityRemote
         Gravity = 2,
         LinearAcceleration = 3,
         Attitude = 4,
+        MagneticField = 5,
+        Light = 6,
+        Proximity = 7,
     }
 
     struct HelloMessage
@@ -125,6 +133,11 @@ namespace Clerin.UnityRemote
         public string Manufacturer, Model, Os;
         public int MemoryMb;
         public string Gpu;
+        public string Decoder;
+        /// <summary>Whether the decoder has a mode that returns every picture at once.</summary>
+        public bool LowLatencyDecoder;
+        /// <summary>Highest frame rate the decoder promises for the phone's own resolution, or 0 when it does not take that size.</summary>
+        public float DecoderFps;
 
         public static DeviceInfo Read(WireReader r)
         {
@@ -151,6 +164,9 @@ namespace Clerin.UnityRemote
             info.Os = r.Str();
             info.MemoryMb = r.I32();
             info.Gpu = r.Str();
+            info.Decoder = r.Str();
+            info.LowLatencyDecoder = r.U8() != 0;
+            info.DecoderFps = r.F32();
             if (info.Width is < 16 or > 16384 || info.Height is < 16 or > 16384)
                 throw new ProtocolException("Invalid screen size");
             return info;

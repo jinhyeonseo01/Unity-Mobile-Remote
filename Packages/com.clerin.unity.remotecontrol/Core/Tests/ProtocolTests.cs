@@ -56,9 +56,11 @@ namespace Clerin.UnityRemote.Tests
         [Test]
         public void EnvironmentBytesMatchTheApp()
         {
-            var environment = PhoneEnvironment.Read(new WireReader(Hex("05006b6f2d4b5202")));
+            var environment = PhoneEnvironment.Read(new WireReader(Hex("05006b6f2d4b5202010000f042")));
             Assert.AreEqual(SystemLanguage.Korean, environment.Language);
             Assert.AreEqual(NetworkReachability.ReachableViaLocalAreaNetwork, environment.Network);
+            Assert.IsTrue(environment.PowerSave);
+            Assert.AreEqual(120f, environment.RefreshRate);
         }
 
         [TestCase("en-US", ExpectedResult = SystemLanguage.English)]

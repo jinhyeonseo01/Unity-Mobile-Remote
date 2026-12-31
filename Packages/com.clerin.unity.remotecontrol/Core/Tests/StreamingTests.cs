@@ -193,7 +193,21 @@ namespace Clerin.UnityRemote.Tests
         [TestCase(1920, 1080, 1920, 1080)]
         [TestCase(641, 359, 640, 360)]
         public void EncodedSizeKeepsTheAspectAndIsEven(int width, int height, int expectedWidth, int expectedHeight) =>
-            Assert.AreEqual(new Vector2Int(expectedWidth, expectedHeight), VideoStream.EncodeSize(width, height));
+            Assert.AreEqual(new Vector2Int(expectedWidth, expectedHeight), new VideoSettings(1080, 60, 0).EncodeSize(width, height));
+
+        [Test]
+        public void VideoSettingsFollowThePhone()
+        {
+            var smooth = VideoSettings.For(VideoPreset.Smooth, default);
+            Assert.AreEqual(120, smooth.LimitTo(120.00002f).Fps);
+            Assert.AreEqual(60, smooth.LimitTo(59.94f).Fps);
+            Assert.AreEqual(new Vector2Int(1440, 3120), VideoSettings.For(VideoPreset.Sharp, default).EncodeSize(1440, 3120));
+            var size = new Vector2Int(1080, 2340);
+            Assert.AreEqual(24_000_000, VideoSettings.For(VideoPreset.Balanced, default).MaxBitrate(size), 1000);
+            Assert.Less(smooth.MaxBitrate(size), 48_000_000);
+            Assert.AreEqual(50_000_000, new VideoSettings(1080, 60, 50).MaxBitrate(size));
+            Assert.AreEqual(4_000_000, new VideoSettings(1080, 60, 1).MaxBitrate(size), "too low for the flow control");
+        }
 
         [Test]
         public void LatencyIsSplitIntoStages()

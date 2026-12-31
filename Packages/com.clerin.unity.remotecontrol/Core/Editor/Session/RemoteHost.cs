@@ -23,6 +23,7 @@ namespace Clerin.UnityRemote
         const long k_SilenceUs = 3_000_000;
         const int k_HeartbeatMs = 250;
         const long k_HiddenUs = 700_000;
+        const long k_UnseenUs = 100_000;
         const long k_TunnelCheckUs = 3_000_000;
 
         static RemoteServer s_Server;
@@ -39,6 +40,7 @@ namespace Clerin.UnityRemote
         static DeviceInfo s_Device;
         static bool s_DeviceChanged;
         static volatile PhoneEnvironment s_Environment;
+        static float s_FrameUs;
         static bool s_StateDirty;
         static long s_LastHeardUs;
         static ManualResetEventSlim s_VideoAttached = new ManualResetEventSlim();
@@ -287,6 +289,7 @@ namespace Clerin.UnityRemote
                     FrameHook.Install();
                     s_DeviceChanged = true;
                     s_AppLeft = false;
+                    s_FrameUs = 0;
                     // Another editor may have taken over the phone's tunnel meanwhile.
                     if (!IsConnected && s_Phone != null)
                         ThreadPool.QueueUserWorkItem(_ => s_Phone?.OpenTunnel());
@@ -333,8 +336,15 @@ namespace Clerin.UnityRemote
             var control = s_Control;
             if (control != null)
                 SendState(control);
+            else
+                ViewHidden = false;
             UpdatePlaying();
+            if (control != null && EditorApplication.isPlaying && !EditorApplication.isPaused && UnseenFor(k_UnseenUs))
+                CoveredGameLimit.Wait();
         }
+
+        /// <summary>Whether frames pass without a picture because another tab covers the game.</summary>
+        static bool UnseenFor(long us) => ClockSync.NowUs() - s_LastRenderUs > us && Time.frameCount - s_CapturedFrame > 5;
 
         static void UpdatePlaying()
         {
@@ -370,9 +380,11 @@ namespace Clerin.UnityRemote
             if (pending != null)
             {
                 CloseVideo();
-                s_Video = new VideoStream(pending, s_Clock, RemoteSettings.MaxBitrate);
+                s_Video = new VideoStream(pending, s_Clock, VideoFor(s_Device));
                 s_VideoAttached.Set();
             }
+            if (s_Video != null)
+                s_Video.Settings = VideoFor(s_Device);
             if (device != null)
                 PhoneView.Apply(device);
             PhoneView.Update(s_Environment);
@@ -386,6 +398,14 @@ namespace Clerin.UnityRemote
         /// <summary>Call after changing how the editor should show the phone.</summary>
         public static void RefreshView() => s_DeviceChanged = true;
 
+        /// <summary>How fast the game itself renders; 0 when unknown.</summary>
+        public static float GameFps => s_FrameUs > 0 ? 1_000_000 / s_FrameUs : 0;
+
+        static VideoSettings VideoFor(DeviceInfo device) => device == null ? RemoteSettings.Video : RemoteSettings.Video.LimitTo(device.RefreshRate);
+
+        /// <summary>What the phone last said about its settings.</summary>
+        public static PhoneEnvironment Environment => s_Environment;
+
         static void SendState(Connection control)
         {
             var state = !EditorApplication.isPlaying ? RemotePlayState.Editing
@@ -395,7 +415,7 @@ namespace Clerin.UnityRemote
             // Frames that pass without a picture. After a stall or pause the first picture is only a frame away.
             if (state != RemotePlayState.Playing)
                 s_LastRenderUs = ClockSync.NowUs();
-            else if (ClockSync.NowUs() - s_LastRenderUs > k_HiddenUs && Time.frameCount - s_CapturedFrame > 5)
+            else if (UnseenFor(k_HiddenUs))
                 flags |= RemoteStateFlags.ViewHidden;
             ViewHidden = (flags & RemoteStateFlags.ViewHidden) != 0;
             var error = s_Video?.Error;
@@ -428,7 +448,12 @@ namespace Clerin.UnityRemote
         static void OnFrameRendered()
         {
             s_CapturedFrame = Time.frameCount;
-            s_LastRenderUs = ClockSync.NowUs();
+            var now = ClockSync.NowUs();
+            var frameUs = (float)(now - s_LastRenderUs);
+            // A pause or an import says nothing about the game's speed.
+            if (frameUs < 500_000)
+                s_FrameUs = s_FrameUs == 0 ? frameUs : Mathf.Lerp(s_FrameUs, frameUs, 0.02f);
+            s_LastRenderUs = now;
             s_Input?.FrameRendered();
             PhoneView.FrameRendered();
             s_Video?.Capture();
