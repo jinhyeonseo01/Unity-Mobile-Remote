@@ -1,0 +1,111 @@
+<div align="center">
+
+[English](README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh-CN.md)
+
+# Unity Android Remote
+
+**ビルドせずに、エディターから直接 Unity のゲームを実機でプレイできます。**
+
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340)
+
+<img src="Docs/images/hero.png" alt="イメージ図：Unity エディターの Device Simulator と、USB で接続した Android スマートフォンで同じゲームが動き、指でキューブをドラッグしている" width="100%">
+
+[クイックスタート](#クイックスタート) · [対応機能](#対応機能) · [映像設定](#映像設定ごとの通信量と遅延) · [仕組み](#仕組み) · [ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md)
+
+</div>
+
+エディターで Play を押すと、手元のスマートフォンにゲームが表示されます。タッチしたり、傾けたり、回したりすると、実機で動いているかのようにゲームが反応します。スクリプトや値を変えて、すぐにもう一度試せます。
+
+- **すぐに反応します。** キャプチャからスマートフォンの画面に表示されるまで約 20–30 ms、最大 120 fps です。
+- **実機と同じ見た目です。** Device Simulator が、接続したスマートフォンの解像度、セーフエリア、カットアウト、向き、言語に合わせます。
+- **ゲームはそのままで使えます。** 入力は通常の Input System デバイスとして届きます。シーンやスクリプトに追加するものはありません。
+- **何も残しません。** エディターでのみ動作し、ビルドには何も追加せず、プロジェクト設定も変更しません。
+- **問題の原因を知らせます。** 小さなウィンドウ 1 つに、次にすることと、ゲームの動作を妨げている原因を表示します。
+
+## クイックスタート
+
+1. Package Manager で **+ > Install package from git URL** を選び、次のアドレスを入力します。
+
+   ```
+   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   ```
+
+2. スマートフォンで **USB デバッグ** をオンにし、USB で接続します。
+3. **Window > Unity Remote** を開き、**Install app** を押します。
+4. **Play** を押します。
+
+Windows で動作する Unity 6000.7 以降と Android Build Support、Input System を使うプロジェクト、Android 8.0 以降のスマートフォンが必要です。スマートフォンの準備、設定、トラブルシューティングは[ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md)をご覧ください。
+
+> [!TIP]
+> Package Manager から **Remote Demo** サンプルをインポートすると、用意されたシーンでタッチ、ピンチ、ボタン、傾きをすぐに試せます。
+
+## 対応機能
+
+| | ゲームに届くもの |
+|---|---|
+| **タッチ** | 複数の指と圧力。`Touchscreen`、`EnhancedTouch`、UI で利用可能 |
+| **センサー** | 加速度、ジャイロスコープ、重力、線形加速度、姿勢、磁場、照度、近接 |
+| **キーボード** | uGUI、TextMesh Pro、UI Toolkit の入力欄でスマートフォンのキーボードを使用 |
+| **画面** | 解像度、DPI、セーフエリア、カットアウト、4 方向の回転。回転はスマートフォンとゲームのどちらからでも反映 |
+| **システム** | 戻るボタン、アプリを離れたときの一時停止、機種、言語、ネットワークの種類 |
+| **映像** | 1080・60 fps から、実機の解像度や 120 fps までのプリセット、または自分で決めた値 |
+
+iPhone、macOS と Linux のエディター、Wi-Fi、サウンド、振動、旧 `Input.touches` にはまだ対応していません。[非対応の一覧](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#非対応)もご覧ください。
+
+> [!NOTE]
+> ゲームは PC 上で動作します。性能、発熱、メモリ使用量は実際のビルドで確認してください。
+
+## 映像設定ごとの通信量と遅延
+
+プリセットを選ぶか、**Custom** を選んで解像度、フレームレート、ビットレートを自分で決めます。プレイ中にも変更できます。ゲームは動き続け、スマートフォンの映像だけが 0.5 秒足らず止まります。
+
+| プリセット | 1440 × 3120 の機種での解像度 | フレームレート | 最大通信量 | 遅延 | 向いている用途 |
+|---|---|---|---|---|---|
+| **Smooth** | 1080 × 2340 | 120 fps | 36 Mbps | 23 ms | 速いアクションやスクロール |
+| **Balanced**（既定） | 1080 × 2340 | 60 fps | 24 Mbps | 24 ms | ほとんどのゲーム |
+| **Sharp** | 1440 × 3120（実機の解像度） | 60 fps | 43 Mbps | 27 ms | 小さな文字や細かい表現 |
+| **Custom** | 720、1080、または実機の解像度 | 30、60、120 fps | 4–150 Mbps、または自動 | 23–32 ms | 遅いケーブルや PC、自分で調整したい場合 |
+
+*最大通信量*は上限であり、常にこれだけ使うわけではありません。変化の少ない画面ではずっと少なく、同じプリセットでもデモシーンは 1–3 Mbps でした。*遅延*は、フレームをキャプチャしてからスマートフォンの画面に表示されるまでの時間の中央値で、上限まで使う複雑なシーンで測定しました。
+
+ビットレートを自動にしたときの、解像度とフレームレートごとの測定値です。
+
+| 短辺 | 30 fps | 60 fps | 120 fps |
+|---|---|---|---|
+| 720 | 7 Mbps · 25 ms | 11 Mbps · 24 ms | 16 Mbps · 25 ms |
+| 1080 | 16 Mbps · 27 ms | 24 Mbps · 24 ms | 36 Mbps · 23 ms |
+| 1440 | 27 Mbps · 29 ms | 42 Mbps · 27 ms | 65 Mbps · 25 ms |
+
+Galaxy S26 Ultra（120 Hz）と GeForce RTX 4080 SUPER を USB で接続して測定しました。遅延の大半はディスプレイの次の更新を待つ時間で、エンコード、USB、デコードは合わせて 6–12 ms です。各設定で何が変わるかは[ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#映像設定の選び方)で説明しています。
+
+## 仕組み
+
+```mermaid
+flowchart LR
+    T["タッチ、センサー、<br/>キーボード"]:::phone -- "制御ソケット" --> I["Input System<br/>デバイス"]:::pc
+    I --> G["ゲーム"]:::pc --> E["ハードウェア H.264<br/>エンコーダー"]:::pc
+    E -- "映像ソケット" --> D["ハードウェアデコーダー<br/>と画面"]:::phone
+    classDef phone fill:#ff7340,stroke:#c9501f,color:#1a0f0a
+    classDef pc fill:#2f6fd0,stroke:#1f4f9a,color:#ffffff
+```
+
+<sub>オレンジ：スマートフォン。青：Unity エディター。</sub>
+
+フレームは圧縮されるまでグラフィックスカード上にとどまります。映像と入力は別々のソケットを使うため、大きな映像がタッチを遅らせることはありません。フレームを溜めることもなく、スマートフォンが追いつかないときは、エディターがエンコードの前にフレームを飛ばします。どちらのソケットも USB 上の `adb` を経由し、エディターは PC 自身のアドレスでのみ接続を受け付けます。
+
+## ドキュメント
+
+| ドキュメント | 内容 |
+|---|---|
+| [ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md) | 準備、設定、トラブルシューティング、非対応の機能 |
+| [開発ガイド](Docs/Development.md) | アプリとエンコーダーのビルド、テスト、リリース（韓国語） |
+| [アーキテクチャ](Docs/Architecture.md) | 各部分の構成（韓国語） |
+| [プロトコル](Docs/Protocol.md) | エディターとスマートフォンの間のすべてのメッセージ（韓国語） |
+
+## 今後の予定
+
+まずサウンド、その次に Wi-Fi に対応する予定です。詳しくは[計画](REDESIGN_PLAN.md)（韓国語）をご覧ください。
+
+---
+
+<sub>Unity Technologies とは提携しておらず、承認も受けていない独立したプロジェクトです。Unity は Unity Technologies の商標、Android は Google LLC の商標です。</sub>

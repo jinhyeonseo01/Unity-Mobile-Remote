@@ -385,7 +385,8 @@ namespace Clerin.UnityRemote
             }
             if (s_Video != null)
                 s_Video.Settings = VideoFor(s_Device);
-            if (device != null)
+            // The details of the last phone outlive its connection; without a phone the editor stays as it is.
+            if (connected && device != null)
                 PhoneView.Apply(device);
             PhoneView.Update(s_Environment);
             if (EditorApplication.isPaused)

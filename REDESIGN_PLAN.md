@@ -1,6 +1,6 @@
 # 전면 개편 계획 (Unity 6.7)
 
-작성 2027-01-01 · 상태: **진행 중 (묶음 2와 추가 기능까지 완료, 다음은 묶음 3)** · 대상 에디터 6000.7.1f1
+작성 2027-01-01 · 상태: **진행 중 (0.2.0 기능과 문서까지 완료, 남은 것은 휴대폰 정리와 배포 직전 작업)** · 대상 에디터 6000.7.1f1
 
 첫 버전 범위: Windows 에디터 + Android + USB. 소리와 Wi-Fi는 다음 버전(12장), iOS와 macOS 에디터는 별도로 다룬다.
 
@@ -58,7 +58,19 @@
     - Unity가 고칠 것을 전제로 하고, 이 제한은 **배포할 때 지운다**. 신고 내용과 재현 방법은 [Docs/UnityBug-CoveredGameView](Docs/UnityBug-CoveredGameView/README.md)에 있다. 2027-01-01에는 공개된 이슈나 수정 예정을 찾지 못했다
     - 가려진 동안에는 지금처럼 영상을 멈추고 이유를 표시한다. 가려진 화면을 직접 그려 영상을 잇는 방법은 에디터에서 동작했지만 쓰지 않기로 했다. 직접 그려도 메모리는 늘었다
   - [x] 인코더 재시작 시험(`EncoderTest restart`): D3D11과 D3D12 모두 메모리 증가 0
-- [ ] 묶음 3: 5단계와 휴대폰 정리
+- [ ] 묶음 3: 마무리
+  - [x] 문서: 옛 문서 11개를 지우고 새로 썼다. [사용자 README](Packages/com.clerin.unity.remotecontrol/README.md), [구조](Docs/Architecture.md), [프로토콜](Docs/Protocol.md), [개발 가이드](Docs/Development.md). 사용자가 읽는 README는 영어, 개발 문서는 한국어다
+  - [x] 첫 화면 README: 비슷한 저장소 11곳의 구성을 보고 새로 꾸몄다. 그림(`Docs/images/hero.png`)은 데모 화면을 넣어 그린 것이며 실제 촬영이 아니다
+  - [x] 영상 설정 비교: 프리셋과 Custom의 해상도, 프레임, 비트레이트별 실제 전송량과 지연을 휴대폰에서 재서 두 README에 넣었다. 단순한 화면은 1~3Mbps, 복잡한 화면은 상한까지 쓴다
+  - [x] 번역: 두 README를 한국어, 일본어, 중국어(간체)로 옮겼다. 영어가 원본이다
+  - [x] 휴대폰 없이 Play하면 보기를 바꾸지 않도록 고쳤다. 도메인 리로드를 끈 프로젝트에서, 연결했다 끊은 뒤 Play하면 마지막 휴대폰 정보로 Simulator가 열렸다
+  - [x] 플레이 중 설정 변경 시험: 게임과 연결은 유지된다. 영상 설정을 바꿀 때 화면이 0.2~0.4초 멈춘다
+  - [x] 샘플: 데모를 패키지의 `Samples~/RemoteDemo`로 옮겼다. 렌더 파이프라인에 상관없이 동작한다. 이 프로젝트에서는 Package Manager로 가져와 쓴다
+  - [x] 버전 0.2.0, 최소 Unity 6000.7
+  - [x] 설치 시험: 다른 패키지가 전혀 없는 프로젝트와 기본 프로젝트에 git으로 설치했다(PC 안의 임시 저장소). 컴파일 오류 0, 테스트 41개 통과, 샘플 컴파일, 게임 빌드 대상에 포함되는 어셈블리와 플러그인 0. 휴대폰은 연결하지 않은 시험이다
+  - [ ] 새 프로젝트에서 README만 보고 휴대폰 연결까지 따라가 보기. GitHub에 올린 뒤 그 주소로 확인한다
+  - [ ] 배포 전 `LICENSE` 파일 추가. `package.json`에는 MIT로 적혀 있으나 파일이 없다
+  - [ ] 휴대폰 정리: 최종 앱 하나만 남긴다
 - [ ] 배포 직전: 그때의 Unity에서 재현 시험을 다시 돌려 본 뒤 `CoveredGameLimit.cs`와 `RemoteHost.Update`의 호출을 지운다. 아직 고쳐지지 않았으면 사용자에게 알린다
 
 **시험 휴대폰**: Galaxy S26 Ultra (Android 17). 사용자의 개인 기기이므로 최종 앱 하나만 설치하고, 저장공간·시스템 설정을 건드리지 않으며, 끝나면 앱 하나만 남긴다. 시작 상태: 리모트 관련 앱 없음.
@@ -198,13 +210,13 @@
 
 ```
 Packages/com.clerin.unity.remotecontrol/
-  Editor/        Session, Transport, Input, Video, DeviceMirror, Adb, UI(UXML/USS)
-  PlayMode/      캡처용 MonoBehaviour만. UNITY_EDITOR 조건으로 게임 빌드에서 제외
-  Plugins/       인코더 DLL (Editor 전용)
+  Core/Editor/   Session, Protocol, Input, Video, View, Adb, UI
+  Core/PlayMode/ 프레임 알림용 MonoBehaviour만. UNITY_EDITOR 조건으로 게임 빌드에서 제외
+  Core/Plugins/  인코더 DLL (Editor 전용)
+  Core/Tests/
   Companion~/    서명된 APK
-  Samples~/      데모 씬 (현재 Assets/RemoteControlSamples)
-  Documentation~/ 사용자 문서
-  Tests/
+  Samples~/      데모 씬
+  README.md      사용자 문서
 Companion/Android/   앱 소스 (패키지 밖으로 이동)
 Native/Encoder/      플러그인 소스 (CMake)
 Docs/                개발 문서
@@ -249,7 +261,7 @@ Docs/                개발 문서
 ## 10. 문서와 테스트 정리
 
 - 옛 에이전트 지침과 상태 기록(`AGENTS.md`, `AGENT_RULES.md`, `DECISIONS.md`, `TODOS.md` 등)과 패키지의 `AI.*.md`는 삭제했다. 미해결이던 "터치/센서가 안 옴"은 2단계의 새 입력 경로로 대체한다.
-- 남은 패키지 문서 11개는 옛 코드의 참고 자료다. 묶음 3에서 지우고 네 개로 새로 쓴다: 사용자 README, 구조, 프로토콜, 개발 가이드.
+- 옛 패키지 문서 11개는 지우고 네 개로 새로 썼다: 사용자 README, 구조, 프로토콜, 개발 가이드.
 - 테스트는 비공개 멤버를 리플렉션으로 검사하는 대신 공개 동작을 검사한다. C#과 Kotlin은 같은 바이트 예시 파일로 프로토콜을 검증한다.
 - 템플릿 파일, 루트 로그, `SKILLS/`는 삭제했다. 남은 삭제 후보는 iOS Swift 뼈대(118줄)다.
 

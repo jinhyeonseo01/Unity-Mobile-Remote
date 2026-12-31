@@ -1,98 +1,163 @@
-# Unity Remote Control Host (v0.1.0)
+# Clerin Unity Remote Control
 
-Unity 6 editor package for low-latency LAN remote preview/control.
+**English** · [한국어](Documentation~/README.ko.md) · [日本語](Documentation~/README.ja.md) · [简体中文](Documentation~/README.zh-CN.md)
 
-GitHub: https://github.com/jinhyeonseo01/UnityAndroidIOSRemote
+See and control the game playing in your Unity editor on an Android phone. Test it as if it were running on the phone, without making a build.
 
-## Package
-- Package id: `com.clerin.unity.remotecontrol`
-- Main runtime namespace: `Clerin.UnityRemoteControl`
+- The picture travels over USB as hardware-encoded H.264. From capture to the phone's display it takes about 20–30 ms ([measured](#choosing-video-settings) with a Galaxy S26 Ultra and an RTX 4080 SUPER).
+- Touches, sensors, the keyboard and the back button reach the game.
+- The Device Simulator takes on the phone's resolution, safe area, orientation and language. Turn the phone and the game turns too.
+- It works only in the editor and adds nothing to your game builds.
 
-## Install (Git UPM)
-Use Unity Package Manager `Add package from git URL...` with:
-- `https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol`
+## Requirements
 
-## Included
-- Editor lifecycle bootstrap (`InitializeOnLoad`, manual standby start).
-- Signaling server (TCP newline JSON).
-- UDP LAN host-find responder (`U6REMOTE_DISCOVER_V1`).
-- WebRTC host session (video + input DataChannel).
-- Input System injection path (touch/sensor/keyboard/pointer/gamepad).
-- Editor window (`Window/Remote Control/Host`).
-- Android companion template project (`CompanionApps~/Android/UnityRemoteCompanion`).
-- Android auto-standby loop (app launch -> auto find/reconnect host).
-- Android fullscreen companion UI (mode picker, floating action anchor, radial menu).
-- Host pipeline modules (`HostTickPipeline`, `ControlMessageRouter`, `SessionRouteCoordinator`, `HostLatencyEstimator`, `StreamingRuntimePolicyService`).
-- Android companion modules (`CompanionSessionCoordinator`, `CompanionInputDispatcher`, `CompanionTelemetryBridge`, `RtcInputChannelMux`, `RtcStatsCollector`).
-- iOS protocol/state-machine skeleton (`CompanionApps~/iOS`).
+| | |
+|---|---|
+| PC | Windows and a graphics card with a hardware H.264 encoder |
+| Unity | 6000.7 or newer, running on Direct3D 11 or 12, with **Android Build Support** installed |
+| Project | The Input System (Active Input Handling in the Player settings is *Input System Package* or *Both*) |
+| Phone | Android 8.0 or newer and a USB cable that carries data |
 
-## Workspace Layout
-- `Runtime`, `Editor`, `Tests` are Unity-imported package contents.
-- `CompanionApps~` contains external companion app workspaces that should stay editable in-place but hidden from Unity asset import.
+## Install
 
-## Quick Start
-1. Open Unity project.
-2. Open `Window > Remote Control > Host`.
-3. Enter Play Mode.
-4. Build/install/run Android companion from `Tools > Remote Control > Android`.
-5. Launch Android app (it auto-finds host and stays in standby connect loop).
-6. In editor window: select device and start session.
+1. Open **Window > Package Management > Package Manager**.
+2. Choose **+ > Install package from git URL** and enter the address below. Git must be installed on the PC.
 
-## Editor Build Settings
-- Android companion build output/package/targetSdk override settings are stored in `Assets/RemoteControl/RemoteControlEditorBuildSettings.asset`.
-- Runtime streaming/network/security settings remain in `Assets/RemoteControl/RemoteHostSettings.asset`.
+   ```
+   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   ```
 
-## Protocol
-- Control channel: TCP newline JSON (`hello`, `host_state`, `start_session`, `offer`, `answer`, `ice_candidate`, `stop_session`).
-- Input channel: WebRTC DataChannel binary.
-  - Header: version(1) + type(1) + seq(4) + timestampMs(8), little-endian.
-  - TouchBatch type=1.
-  - SensorFrame type=2.
-  - KeyEvent type=3.
-  - PointerEvent type=4.
-  - GamepadState type=5.
+## Prepare the phone (once)
 
-## Runtime Notes
-- Companion `hello` includes current screen size; when mobile orientation changes, host first tries same-session dynamic reconfigure, then falls back to stable-stream continuity, and only restarts as a last resort.
-- Video playout buffer is profile-driven (`Manual`, `Auto-LowLatency`, `Auto-Balanced`, `Auto-Quality`) and sent from host to companion.
-- Input transport uses split channels:
-  - `input_critical`: reliable/ordered for must-deliver events.
-  - `input_fast`: unordered low-latency for high-frequency streams.
-  - `input`: legacy fallback.
+1. In **Settings > About phone > Software information**, tap **Build number** seven times to turn on the developer options.
+2. In **Settings > Developer options**, turn on **USB debugging**.
+3. Connect the phone to the PC by USB and confirm the **Allow USB debugging** message on the phone.
 
-## Dependencies
-- `com.unity.inputsystem` `1.18.0`
-- `com.unity.webrtc` `3.0.0`
+Menu names differ a little between manufacturers.
 
-## Documentation
-- LAN low-latency/hardware-codec profile spec:
-  - `Docs/TransportProfile.LAN.LowLatency.md`
-  - includes virtual sensor mirroring spec (Android -> Editor Input System device emulation).
-- Code navigation/file responsibility map:
-  - `Docs/Codebase.FileMap.md`
-- Active architecture/spec documents:
-  - `Docs/Architecture.Host.Pipeline.md`
-  - `Docs/Architecture.Android.Companion.Pipeline.md`
-  - `Docs/Architecture.Protocol.Contracts.md`
-  - `Docs/Architecture.Diagnostics.Telemetry.md`
-  - `Docs/Architecture.Android.SeamlessOrientation.Recovery.Design.md`
-- Operational notes:
-  - `Docs/AndroidBuildReliability.md`
-- Historical / analysis notes:
-  - `Docs/Architecture.Refactor.Migration.md`
-  - `Docs/Streaming.Jitter.RootCause.Analysis.2026-02-25.md`
-- Maintenance/refactor change log:
-  - `Docs/Maintenance.RefactorLog.md`
+## Start
 
-## CLI
-- `Clerin.UnityRemoteControl.Editor.AndroidCompanionBuildTools.CliBuildDebugApk`
-- `Clerin.UnityRemoteControl.Editor.AndroidCompanionBuildTools.CliInstallDebugApk`
-- `Clerin.UnityRemoteControl.Editor.AndroidCompanionBuildTools.CliRunApp`
-- `Clerin.UnityRemoteControl.Editor.AndroidCompanionBuildTools.CliBuildInstallRunDebugApk`
+1. In Unity, open **Window > Unity Remote**. The window always shows the next thing to do.
+2. Press **Install app**. The app is installed and opens on the phone.
+3. Press **Play**. The game appears on the phone.
 
-## Known Limits (v1)
-- Single controller lease.
-- LAN-first operation.
-- Android is implementation target; iOS is scaffolding only.
+From then on, just open the app on the phone and press Play. If you unplug the cable and plug it in again, the phone reconnects by itself.
 
+Without a connected phone, Play works as usual: the view, the simulated device and the quality level stay as you left them. If the phone connects while the game is playing, the editor switches to it then.
 
+To try it with a ready-made scene, import **Remote Demo** from this package's **Samples** in the Package Manager. The sample uses Unity UI (`com.unity.ugui`).
+
+## What reaches the game
+
+| Phone | In the game |
+|---|---|
+| Touch | `Touchscreen`, `EnhancedTouch` and UI through the Input System, with several fingers and pressure |
+| Sensors | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`. Only those the game turns on with `InputSystem.EnableDevice` are sent |
+| Keyboard | Opens when you tap a uGUI `InputField`, a `TMP_InputField` or a UI Toolkit `TextField` |
+| Back button | The Escape key |
+| Leaving and returning to the app | The game pauses, and `OnApplicationFocus` and `OnApplicationPause` are called |
+| Screen | Resolution, `dpi`, `safeArea`, `cutouts` and `orientation` of `Screen` |
+| Device details | Model, OS and memory in `UnityEngine.Device.SystemInfo`; language and network type in `UnityEngine.Device.Application` |
+
+If the game fixes its orientation with `Screen.orientation`, the phone follows. When Play ends, the editor's view, simulated device and quality level return to what they were.
+
+## Settings
+
+| Setting | Meaning |
+|---|---|
+| **Video** | Resolution, frame rate and bitrate of the picture: *Smooth*, *Balanced* (default), *Sharp* or *Custom*. [See below](#choosing-video-settings). |
+| **Show phone in** | *Device Simulator* (default), *Game View* (takes only the resolution) or *Do Not Change* |
+| **Phone sensors** | Whether to use the phone's sensors |
+| **Pause with app** | Whether leaving the app pauses the game |
+| **Android quality level** | Whether to play with the quality level Android builds start with. Applies from the next Play |
+
+You can change settings while playing, and apart from the quality level they apply at once. The game and the connection keep running. A new resolution, frame rate or bitrate starts the video again, which pauses the picture for about 0.2–0.4 seconds.
+
+Settings are stored for you on this PC. Your project's files are not changed.
+
+## Choosing video settings
+
+### Presets and Custom
+
+The presets and *Custom* use the same video path. They differ in who chooses the values.
+
+| | Presets | Custom |
+|---|---|---|
+| Resolution (short side) | *Smooth*, *Balanced*: 1080. *Sharp*: the phone's own | **Resolution**: 720, 1080 or *Original* |
+| Frame rate | *Smooth*: 120. *Balanced*, *Sharp*: 60 | **Frame rate**: 30, 60 or 120 |
+| Bitrate | Always automatic | **Bitrate (Mbps)**: 0 for automatic, or 4 to 150 |
+
+These rules apply to both:
+
+- The picture is never larger than the phone's own resolution and never has more frames than its display can show. On a 60 Hz phone, *Smooth* sends 60 fps.
+- The bitrate is an upper limit. When the cable or the phone falls behind, it drops by itself and recovers later.
+- The automatic limit is 24 Mbps for 1080 × 2340 at 60 fps. It grows with the number of pixels, and by about half when the frame rate doubles. It stays between 4 and 80 Mbps.
+
+### Bandwidth and delay
+
+| Preset | Encoded size | Frame rate | Limit | Used, busy scene | Used, simple scene | Delay |
+|---|---|---|---|---|---|---|
+| *Smooth* | 1080 × 2340 | 120 fps | 36.4 Mbps | 36.3 Mbps | 2.7 Mbps | 23.1 ms |
+| *Balanced* | 1080 × 2340 | 60 fps | 24.0 Mbps | 23.9 Mbps | 1.4 Mbps | 23.9 ms |
+| *Sharp* | 1440 × 3120 | 60 fps | 42.7 Mbps | 42.4 Mbps | 1.9 Mbps | 26.6 ms |
+
+The other combinations in *Custom*, with automatic bitrate and the busy scene:
+
+| Short side | Frame rate | Limit | Used | Delay |
+|---|---|---|---|---|
+| 720 | 30 fps | 7.0 Mbps | 6.8 Mbps | 24.8 ms |
+| 720 | 60 fps | 10.7 Mbps | 10.8 Mbps | 23.5 ms |
+| 720 | 120 fps | 16.2 Mbps | 16.2 Mbps | 24.9 ms |
+| 1080 | 30 fps | 15.8 Mbps | 16.0 Mbps | 27.2 ms |
+| 1440 | 30 fps | 28.1 Mbps | 26.8 Mbps | 29.0 ms |
+| 1440 | 120 fps | 64.7 Mbps | 64.7 Mbps | 25.3 ms |
+
+What changing only the bitrate does, at 1080 and 60 fps with the busy scene:
+
+| Bitrate | Used | Delay |
+|---|---|---|
+| 10 | 9.9 Mbps | 25.5 ms |
+| 0 (automatic: 24) | 23.9 Mbps | 23.9 ms |
+| 50 | 50.0 Mbps | 26.0 ms |
+| 100 | 97.6 Mbps | 31.5 ms |
+
+*Delay* is the median from capturing a frame to the phone's display showing it, over the last 240 frames of each run. The phone was a Galaxy S26 Ultra (1440 × 3120, 120 Hz), the graphics card a GeForce RTX 4080 SUPER. The busy scene was 700 moving, turning cubes; the simple scene was the Remote Demo. Differences of 2–5 ms between runs are normal, because most of the delay is waiting for the display's next refresh.
+
+### Which one to choose
+
+- Start with *Balanced*.
+- Movement should look smoother, and the game reaches 120 fps: *Smooth*.
+- You check small text or thin lines: *Sharp*.
+- The picture stutters on a slow PC, hub or phone: *Custom* with 720 and 60 fps, or a lower bitrate.
+- Fast scenes look blocky: *Custom* with a higher bitrate, such as 40 to 50. Very high values only add delay.
+
+## Troubleshooting
+
+**Environment** in the window lists what is wrong and offers a button where it can fix it.
+
+| Problem | What to do |
+|---|---|
+| *Android tools not found* | Add Android Build Support to this editor in the Unity Hub |
+| *Connect a phone by USB* does not go away | Check USB debugging, the cable (some only charge) and the phone's USB mode (file transfer) |
+| *Allow USB debugging* | Confirm the message on the phone |
+| Installing fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | A copy of the app with a different signature is installed. Remove Unity Remote from the phone and install again |
+| The picture stops and the phone says that another tab covers the game | Bring the Simulator or Game tab to the front. Unity does not draw a covered tab |
+| The picture stutters | Check the phone's power saving and refresh rate, and the game's own fps. If only *Sharp* stutters, use *Balanced* |
+| Touches do nothing | Check whether the game uses `Input.touches` (see below) |
+
+## Not supported
+
+- iPhones, the macOS and Linux editors, Wi-Fi and sound
+- Several phones at once. If more than one is connected, only one is used
+- The old `Input.touches` and `Input.GetTouch`
+- Keyboards that code opens with `TouchScreenKeyboard.Open`, and `TouchScreenKeyboard.area` and `visible`
+- Vibration, camera, microphone and GPS
+- Device details read from `UnityEngine.SystemInfo` and `UnityEngine.Application`. Those describe the PC; the classes of the same name in `UnityEngine.Device` describe the phone
+
+The game runs on the PC. **Check performance, heat and memory use with a real build on the phone.**
+
+Not tested yet: the editor on Direct3D 11, graphics cards from makers other than NVIDIA, and the keyboard and back button on Android 12 or older.
+
+## Security
+
+The editor accepts connections only on the PC's own address (127.0.0.1), and the phone reaches it only through USB debugging. The app does not have the internet permission.

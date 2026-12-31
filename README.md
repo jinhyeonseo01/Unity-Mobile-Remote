@@ -1,59 +1,111 @@
-# UnityAndroidIOSRemote
+<div align="center">
 
-Unity Editor에서 모바일(주로 Android) 디바이스를 원격 컨트롤/미리보기하기 위한 프로젝트입니다.  
-핵심 기능은 `Packages/com.clerin.unity.remotecontrol` 패키지로 제공됩니다.
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-## 이 프로젝트가 하는 일
-- Unity Editor에서 원격 호스트(Standby/Session) 실행
-- Android Companion 앱과 연결(USB/사설망)
-- WebRTC 기반 저지연 화면 전송 + 모바일 입력(터치/키/센서) 전송
-- Editor UI에서 빌드/설치/실행/디바이스 선택/세션 제어
+# Unity Android Remote
 
-## 주요 경로
-- 패키지 루트: `Packages/com.clerin.unity.remotecontrol`
-- 패키지 상세 문서: `Packages/com.clerin.unity.remotecontrol/README.md`
-- Android Companion: `Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion`
+**Play your Unity game on a real phone, straight from the editor. No build needed.**
 
-`CompanionApps~` 아래 경로는 Unity import 대상이 아닌 외부 작업공간이다.
-Android/iOS companion 프로젝트는 여기서 유지하고, Unity 패키지 에셋/스크립트 import 경계와 분리한다.
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340)
 
-## 앱 실행 절차 (권장)
-### 1) 최초 설치가 필요한 경우
-1. Unity에서 `Window > Remote Control > Host`를 연다.
-2. `Build` 탭에서 `Install APK (ADB)`를 실행한다.
-3. 설치가 실패하면 `Refresh ADB`를 먼저 실행하고 다시 `Install APK (ADB)`를 시도한다.
-4. 그래도 실패하면 `Kill/Restart ADB` 실행 후 `Install APK (ADB)`를 다시 시도한다.
-5. 설치가 완료되면 `Run App (ADB)`를 실행한다.
-6. `Devices` 탭 또는 `Overview` 탭에서 디바이스가 잡히는지 확인한다.
-7. 디바이스가 보이면 `Prepare For Play`를 누른다.
+<img src="Docs/images/hero.png" alt="Illustration: a game plays in the Unity editor's Device Simulator and on an Android phone connected by USB, with a finger dragging the cube" width="100%">
 
-### 2) 이미 설치되어 있는 경우
-1. Unity에서 `Window > Remote Control > Host`를 연다.
-2. `Build` 탭에서 `Run App (ADB)`를 실행한다.
-3. `Devices` 탭 또는 `Overview` 탭에서 디바이스가 잡히는지 확인한다.
-4. 디바이스가 보이면 `Prepare For Play`를 누른다.
+[Quick start](#quick-start) · [What works](#what-works) · [Video settings](#video-settings-bandwidth-and-latency) · [How it works](#how-it-works) · [Full guide](Packages/com.clerin.unity.remotecontrol/README.md)
 
-## Android USB 연결 필수 설정 (중요)
-USB 연결로 디바이스를 인식하려면 **USB 디버깅을 반드시 켜야 합니다**.
+</div>
 
-1. 개발자 옵션 활성화
-- 경로: `설정 > 휴대전화 정보 > 소프트웨어 정보 > 빌드번호`
-- `빌드번호`를 7회 탭해서 개발자 옵션을 활성화
+Press Play in the editor and the game appears on the phone in your hand. Touch it, tilt it, turn it: the game reacts as if it were running there. Change a script or a value and try it again right away.
 
-2. USB 디버깅 활성화
-- 경로: `설정 > 개발자 옵션 > USB 디버깅`
-- `USB 디버깅` ON
+- **Feels immediate.** About 20–30 ms from capture to the phone's display, at up to 120 fps.
+- **Looks like the phone.** The Device Simulator takes on the connected phone's resolution, safe area, cutouts, orientation and language.
+- **Works with your game as it is.** Input arrives as ordinary Input System devices. There is nothing to add to your scenes or scripts.
+- **Leaves nothing behind.** It runs only in the editor, adds nothing to your builds and does not change your project settings.
+- **Tells you what is wrong.** One small window shows the next step and points out what keeps the game from running well.
 
-3. USB 연결 모드 확인
-- 케이블 연결 후 USB 모드를 `파일 전송(MTP)` 또는 데이터 전송 가능 모드로 설정
+## Quick start
 
-4. PC 신뢰 승인
-- 휴대폰에 뜨는 `USB 디버깅 허용(RSA 지문)` 팝업에서 허용
-- 필요하면 `항상 이 컴퓨터 허용` 체크
+1. In the Package Manager, choose **+ > Install package from git URL**:
 
-5. 연결 확인
-- `adb devices`에서 기기가 `device` 상태로 보이는지 확인
+   ```
+   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   ```
 
-참고: 제조사/OS 버전에 따라 메뉴 이름이 조금 다를 수 있지만, 기본 흐름은 동일합니다.
+2. Turn on **USB debugging** on the phone and connect it by USB.
+3. Open **Window > Unity Remote** and press **Install app**.
+4. Press **Play**.
 
+You need Unity 6000.7 or newer on Windows with Android Build Support, a project that uses the Input System, and a phone with Android 8.0 or newer. The [full guide](Packages/com.clerin.unity.remotecontrol/README.md) covers phone setup, settings and troubleshooting.
 
+> [!TIP]
+> Import the **Remote Demo** sample from the Package Manager to try touch, pinch, buttons and tilt in a ready-made scene.
+
+## What works
+
+| | What reaches the game |
+|---|---|
+| **Touch** | Several fingers with pressure, through `Touchscreen`, `EnhancedTouch` and UI |
+| **Sensors** | Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light and proximity |
+| **Keyboard** | The phone's own keyboard for uGUI, TextMesh Pro and UI Toolkit text fields |
+| **Screen** | Resolution, DPI, safe area, cutouts and all four orientations, in both directions |
+| **System** | Back button, pausing when you leave the app, device model, language and network type |
+| **Video** | Presets from 1080 at 60 fps to the phone's own resolution or 120 fps, or your own values |
+
+Not included yet: iPhones, macOS and Linux editors, Wi-Fi, sound, vibration and the old `Input.touches`. See [all limits](Packages/com.clerin.unity.remotecontrol/README.md#not-supported).
+
+> [!NOTE]
+> The game still runs on your PC. Check performance, heat and memory use with a real build.
+
+## Video settings, bandwidth and latency
+
+Pick a preset, or choose **Custom** and set the resolution, frame rate and bitrate yourself. You can change them while playing: the game keeps running and the picture on the phone pauses for less than half a second.
+
+| Preset | Resolution on a 1440 × 3120 phone | Frame rate | Data at most | Delay | Good for |
+|---|---|---|---|---|---|
+| **Smooth** | 1080 × 2340 | 120 fps | 36 Mbps | 23 ms | Fast action and scrolling |
+| **Balanced** (default) | 1080 × 2340 | 60 fps | 24 Mbps | 24 ms | Most games |
+| **Sharp** | 1440 × 3120, the phone's own | 60 fps | 43 Mbps | 27 ms | Small text and fine detail |
+| **Custom** | 720, 1080 or the phone's own | 30, 60 or 120 fps | 4 to 150 Mbps, or automatic | 23–32 ms | Slow cables or PCs, or your own balance |
+
+*Data at most* is a limit, not a constant load. A picture that hardly changes needs far less: the demo scene used only 1–3 Mbps with the same presets. *Delay* is the median time from capturing a frame to the phone's display showing it, measured with a busy scene that reaches the limit.
+
+Every combination of resolution and frame rate, with automatic bitrate:
+
+| Short side | 30 fps | 60 fps | 120 fps |
+|---|---|---|---|
+| 720 | 7 Mbps · 25 ms | 11 Mbps · 24 ms | 16 Mbps · 25 ms |
+| 1080 | 16 Mbps · 27 ms | 24 Mbps · 24 ms | 36 Mbps · 23 ms |
+| 1440 | 27 Mbps · 29 ms | 42 Mbps · 27 ms | 65 Mbps · 25 ms |
+
+Measured over USB with a Galaxy S26 Ultra (120 Hz) and a GeForce RTX 4080 SUPER. Most of the delay is spent waiting for the display's next refresh; encoding, USB and decoding together take 6–12 ms. The [full guide](Packages/com.clerin.unity.remotecontrol/README.md#choosing-video-settings) explains what each setting changes.
+
+## How it works
+
+```mermaid
+flowchart LR
+    T["Touch, sensors,<br/>keyboard"]:::phone -- "control socket" --> I["Input System<br/>devices"]:::pc
+    I --> G["Your game"]:::pc --> E["Hardware H.264<br/>encoder"]:::pc
+    E -- "video socket" --> D["Hardware decoder<br/>and display"]:::phone
+    classDef phone fill:#ff7340,stroke:#c9501f,color:#1a0f0a
+    classDef pc fill:#2f6fd0,stroke:#1f4f9a,color:#ffffff
+```
+
+<sub>Orange: the phone. Blue: the Unity editor.</sub>
+
+The frame stays on the graphics card until it is compressed. Video and input use separate sockets, so a large picture never delays a touch. Frames are never queued: when the phone falls behind, the editor skips frames before encoding them. Both sockets go through `adb` over USB, and the editor listens only on the PC's own address.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [User guide](Packages/com.clerin.unity.remotecontrol/README.md) | Setup, settings, troubleshooting and limits |
+| [Development guide](Docs/Development.md) | Building the app and the encoder, testing, releasing (Korean) |
+| [Architecture](Docs/Architecture.md) | How the parts fit together (Korean) |
+| [Protocol](Docs/Protocol.md) | Every message between the editor and the phone (Korean) |
+
+## What's next
+
+Sound first, then Wi-Fi. The [plan](REDESIGN_PLAN.md) (Korean) has the details.
+
+---
+
+<sub>An independent project, not affiliated with or endorsed by Unity Technologies. Unity is a trademark of Unity Technologies; Android is a trademark of Google LLC.</sub>

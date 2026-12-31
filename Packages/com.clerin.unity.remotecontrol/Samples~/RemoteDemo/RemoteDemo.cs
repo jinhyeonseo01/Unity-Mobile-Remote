@@ -14,9 +14,8 @@ using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 /// </summary>
 public sealed class RemoteDemo : MonoBehaviour
 {
-    [SerializeField] Transform target;
-
     readonly List<RectTransform> m_Markers = new List<RectTransform>();
+    Transform m_Cube;
     Canvas m_Canvas;
     RectTransform m_Bar;
     Text m_Info;
@@ -32,6 +31,10 @@ public sealed class RemoteDemo : MonoBehaviour
     {
         if (Accelerometer.current != null)
             InputSystem.EnableDevice(Accelerometer.current);
+        // Made here because a primitive gets the material of whichever render pipeline the project uses.
+        m_Cube = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+        m_Cube.rotation = Quaternion.Euler(20, 35, 0);
+        m_Cube.GetComponent<Renderer>().material.color = new Color(1f, 0.45f, 0.25f);
         m_Circle = CreateCircle();
         m_Canvas = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)).GetComponent<Canvas>();
         m_Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -75,7 +78,7 @@ public sealed class RemoteDemo : MonoBehaviour
         if (touches.Count == 1)
         {
             var delta = touches[0].delta * (360f / Screen.height);
-            target.Rotate(delta.y, -delta.x, 0, Space.World);
+            m_Cube.Rotate(delta.y, -delta.x, 0, Space.World);
         }
         else if (touches.Count >= 2)
         {
@@ -84,7 +87,7 @@ public sealed class RemoteDemo : MonoBehaviour
             if (before > 1)
                 m_Zoom = Mathf.Clamp(m_Zoom * Vector2.Distance(a, b) / before, 0.4f, 2.5f);
         }
-        target.localScale = Vector3.one * m_Zoom;
+        m_Cube.localScale = Vector3.one * m_Zoom;
 
         var x = Mathf.PingPong(Time.time * 0.5f, 0.9f);
         Place(m_Bar, new Vector2(x, 0.66f), new Vector2(x + 0.1f, 0.67f));

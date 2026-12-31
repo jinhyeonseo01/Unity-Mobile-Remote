@@ -83,3 +83,7 @@ ProfilerCaptures/
 /Native/**/build/
 /Companion/Android/**/build/
 /Companion/Android/local.properties
+
+# Copies of the package samples, imported through the Package Manager
+/Assets/Samples/
+/Assets/Samples.meta
