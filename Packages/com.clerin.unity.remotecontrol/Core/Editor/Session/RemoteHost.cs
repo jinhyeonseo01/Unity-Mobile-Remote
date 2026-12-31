@@ -1,63 +1,45 @@
-using System.Collections.Generic;
+using System.IO;
 using System.Threading;
-using Unity.Multiplayer.PlayMode;
+using System.Threading.Tasks;
 using Clerin.UnityRemote.PlayMode;
+using Unity.Multiplayer.PlayMode;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace Clerin.UnityRemote
 {
-    enum RemoteStatus { AdbMissing, NoPhone, Unauthorized, AppMissing, Incompatible, OpenApp, Connected, Streaming }
+    enum RemoteStatus { AdbMissing, NoPhone, Unauthorized, AppMissing, AppOutdated, PackageOutdated, OpenApp, Connected, Streaming }
 
     /// <summary>
-    /// Owns everything about the connected phone. Starts with the editor, stops for script reloads,
-    /// and turns received data into game input and frames into video while the game plays.
+    /// Starts everything with the editor, stops it for script reloads, and brings the connected phone and the
+    /// running game together. The work itself is done by the classes it holds.
     /// </summary>
+    [NoAutoStaticsCleanup]
     [InitializeOnLoad]
     static class RemoteHost
     {
         const string k_PortKey = "Clerin.UnityRemote.Port";
-        /// <summary>Set in SessionState to leave USB phones alone, for tests that act as the phone.</summary>
-        internal const string NoPhoneKey = "Clerin.UnityRemote.NoPhone";
-        const long k_SilenceUs = 3_000_000;
-        const int k_HeartbeatMs = 250;
-        const long k_HiddenUs = 700_000;
-        const long k_UnseenUs = 100_000;
-        const long k_TunnelCheckUs = 3_000_000;
+        /// <summary>Set in SessionState to leave USB phones alone, for tests that act as the phone on <see cref="Port"/>.</summary>
+        const string k_NoPhoneKey = "Clerin.UnityRemote.NoPhone";
 
+        // Exist as long as the editor's scripts.
         static RemoteServer s_Server;
         static PhoneLink s_Phone;
-        static ClockSync s_Clock = new ClockSync();
-        static RemoteInput s_Input;
-        static VideoStream s_Video;
-
-        // Written by connection threads, read on the main thread.
-        static readonly object s_Lock = new object();
-        static Connection s_Control;
-        static ulong s_ClientId;
-        static Connection s_PendingVideo;
-        static DeviceInfo s_Device;
-        static bool s_DeviceChanged;
-        static volatile PhoneEnvironment s_Environment;
-        static float s_FrameUs;
-        static bool s_StateDirty;
-        static long s_LastHeardUs;
-        static ManualResetEventSlim s_VideoAttached = new ManualResetEventSlim();
-
         static Heartbeat s_Heartbeat;
-        static long s_LastUpdateUs;
-        static int s_CapturedFrame;
-        static int s_SeenFrame;
-        static RemotePlayState s_SentState;
-        static RemoteOrientations s_SentOrientations;
-        static RemoteStateFlags s_SentFlags;
-        static string s_SentError;
-        static readonly PhoneKeyboard s_Keyboard = new PhoneKeyboard();
-        /// <summary>Set by the connection when the app went to the background.</summary>
-        static volatile bool s_AppLeft;
-        static long s_LastRenderUs;
-        static uint s_SentSensors;
+        static AppFile s_App;
+        static Task s_Install;
+        static volatile string s_InstallError;
+        static readonly PlayInput s_Input = new PlayInput();
+
+        // Exists as long as the connection. Changed by the connections' threads, under the lock.
+        static readonly object s_SessionLock = new object();
+        static volatile PhoneSession s_Session;
+
+        // Exist as long as the game plays; the stream only with a phone.
+        static GameFrames s_Frames;
+        static volatile VideoStream s_Video;
 
         static RemoteHost()
         {
@@ -71,29 +53,52 @@ namespace Clerin.UnityRemote
             EditorApplication.delayCall += Start;
         }
 
-        public static DeviceInfo Device => s_Device;
-        public static VideoStream Video => s_Video;
-        public static PhoneLink Phone => s_Phone;
-        public static bool IsConnected => s_Control != null;
+        /// <summary>The connected phone, or null.</summary>
+        public static DeviceInfo Device => s_Session?.Device;
+
+        /// <summary>What the connected phone last said about its settings, or null.</summary>
+        public static PhoneEnvironment Environment => s_Session?.Environment;
+
+        /// <summary>Where the app connects to, or 0.</summary>
         public static int Port => s_Server?.Port ?? 0;
-        public static string IncompatibleReason => s_Server?.Incompatible;
+
+        /// <summary>The USB side: whether a phone is plugged in and has the app. Null before the first update.</summary>
+        public static PhoneLink Phone => s_Phone;
+
+        /// <summary>Null unless the game plays on a phone.</summary>
+        public static VideoStream Video => s_Video;
+
+        /// <summary>Why the app on the phone should be updated although it still works, or null.</summary>
+        public static string AppUpdateReason => s_App?.UpdateReason(s_Phone?.AppVersion, s_Phone?.AppHash);
+
+        public static bool Installing => s_Install is { IsCompleted: false };
+
+        /// <summary>Why the app could not be installed the last time, or null.</summary>
+        public static string InstallError => s_InstallError;
+
+        /// <summary>How fast the game itself renders; 0 when unknown.</summary>
+        public static float GameFps => s_Frames?.Fps ?? 0;
+
+        /// <summary>Another tab covers the game that plays on the phone, so Unity does not render it.</summary>
+        public static bool ViewHidden => s_Session != null && s_Frames is { IsHidden: true };
 
         public static RemoteStatus Status
         {
             get
             {
-                if (IsConnected)
-                    return s_Video != null && EditorApplication.isPlaying ? RemoteStatus.Streaming : RemoteStatus.Connected;
-                if (s_Phone == null)
-                    return RemoteStatus.NoPhone;
-                if (s_Phone.Status == PhoneStatus.Ready && s_Server?.Incompatible != null)
-                    return RemoteStatus.Incompatible;
-                return s_Phone.Status switch
+                if (s_Session != null)
+                    return s_Video != null ? RemoteStatus.Streaming : RemoteStatus.Connected;
+                return s_Phone?.Status switch
                 {
                     PhoneStatus.AdbMissing => RemoteStatus.AdbMissing,
                     PhoneStatus.Unauthorized => RemoteStatus.Unauthorized,
                     PhoneStatus.AppMissing => RemoteStatus.AppMissing,
-                    PhoneStatus.Ready => RemoteStatus.OpenApp,
+                    PhoneStatus.Ready => s_Server.LastGreeting switch
+                    {
+                        HelloResult.AppOutdated => RemoteStatus.AppOutdated,
+                        HelloResult.EditorOutdated => RemoteStatus.PackageOutdated,
+                        _ => RemoteStatus.OpenApp,
+                    },
                     _ => RemoteStatus.NoPhone,
                 };
             }
@@ -103,14 +108,37 @@ namespace Clerin.UnityRemote
         {
             if (s_Server != null)
                 return;
-            var version = PackageInfo.FindForAssembly(typeof(RemoteHost).Assembly)?.version ?? "";
-            s_Server = new RemoteServer(SessionState.GetInt(k_PortKey, 0), version, PlayerSettings.productName) { Connected = Serve };
+            var package = PackageInfo.FindForAssembly(typeof(RemoteHost).Assembly);
+            s_App = new AppFile(Path.Combine(package.resolvedPath, "Companion~"), Path.GetFullPath("Library/UnityRemote"));
+            s_Server = new RemoteServer(SessionState.GetInt(k_PortKey, 0), package.version, PlayerSettings.productName, Serve);
             SessionState.SetInt(k_PortKey, s_Server.Port);
-            if (!SessionState.GetBool(NoPhoneKey, false))
+            if (!SessionState.GetBool(k_NoPhoneKey, false))
                 s_Phone = new PhoneLink(s_Server.Port);
-            s_LastUpdateUs = ClockSync.NowUs();
-            s_Heartbeat = new Heartbeat();
+            s_Heartbeat = new Heartbeat(() => s_Session, () => s_Phone?.OpenTunnel());
             OnPlayModeChanged(EditorApplication.isPlaying ? PlayModeStateChange.EnteredPlayMode : PlayModeStateChange.EnteredEditMode);
+        }
+
+        /// <summary>Installs or updates the app on the phone in the background and opens it.</summary>
+        public static void InstallApp()
+        {
+            if (Installing || s_Phone is not { } phone)
+                return;
+            var app = s_App;
+            s_InstallError = null;
+            s_Install = Task.Run(() =>
+            {
+                try
+                {
+                    if (phone.InstallApp(app.Get(), out var error))
+                        phone.LaunchApp();
+                    else
+                        s_InstallError = error;
+                }
+                catch (IOException e)
+                {
+                    s_InstallError = e.Message;
+                }
+            });
         }
 
         static void Stop(bool closeTunnel)
@@ -126,155 +154,57 @@ namespace Clerin.UnityRemote
 
         // ---- connection threads ----
 
-        /// <summary>
-        /// Keeps the connection alive while the main thread is busy, for example during a long garbage
-        /// collection or asset import, and tells the phone for how long the game has not moved.
-        /// </summary>
-        sealed class Heartbeat : System.IDisposable
+        static void Serve(Connection connection, HelloMessage hello)
         {
-            readonly ManualResetEventSlim m_Stop = new ManualResetEventSlim();
-
-            public Heartbeat() => new Thread(Run) { IsBackground = true, Name = "Unity Remote heartbeat" }.Start();
-
-            void Run()
-            {
-                var message = new WireWriter();
-                var last = ClockSync.NowUs();
-                var nextTunnel = last + k_TunnelCheckUs;
-                while (!m_Stop.Wait(k_HeartbeatMs))
-                {
-                    var now = ClockSync.NowUs();
-                    // A breakpoint stops this thread as well; the phone was not silent, we were not listening.
-                    if (now - last > 4 * k_HeartbeatMs * 1000)
-                        Interlocked.Exchange(ref s_LastHeardUs, now);
-                    last = now;
-                    var control = s_Control;
-                    if (control == null)
-                    {
-                        // Unity's Android tools or another editor may have removed the tunnel.
-                        if (now >= nextTunnel)
-                        {
-                            s_Phone?.OpenTunnel();
-                            nextTunnel = ClockSync.NowUs() + k_TunnelCheckUs;
-                        }
-                        continue;
-                    }
-                    nextTunnel = now + k_TunnelCheckUs;
-                    if (now - Interlocked.Read(ref s_LastHeardUs) > k_SilenceUs)
-                        control.Dispose();
-                    var stalledMs = (uint)((now - Interlocked.Read(ref s_LastUpdateUs)) / 1000);
-                    control.Send(message.Begin(MessageType.Ping).I64(ClockSync.NowUs()).U32(stalledMs).End());
-                }
-            }
-
-            public void Dispose() => m_Stop.Set();
-        }
-
-        static void Serve(RemoteServer.Client client)
-        {
-            if (client.Hello.Role == SocketRole.Control)
-                ServeControl(client);
+            if (hello.Role == SocketRole.Control)
+                ServeControl(connection, hello.ClientId);
             else
-                ServeVideo(client);
+                ServeVideo(connection, hello.ClientId);
         }
 
-        static void ServeControl(RemoteServer.Client client)
+        static void ServeControl(Connection connection, ulong clientId)
         {
-            var connection = client.Connection;
-            lock (s_Lock)
+            var session = new PhoneSession(connection, clientId, s_Input);
+            lock (s_SessionLock)
             {
-                s_Control?.Dispose();
-                s_Control = connection;
-                s_ClientId = client.Hello.ClientId;
-                s_AppLeft = false;
-                s_Clock = new ClockSync();
-                s_Device = null;
-                s_StateDirty = true;
-                s_LastHeardUs = ClockSync.NowUs();
-                s_Input?.ConnectionChanged(s_Clock);
+                s_Session?.Dispose();
+                s_Session = session;
+                s_Input.Follow(session);
+                AppSwitch.PhoneLeft = false;
             }
-            var touches = new List<RemoteTouch>();
+            // It may have been installed without this editor.
+            if (s_Phone is { } phone)
+                Task.Run(phone.RefreshApp);
             try
             {
-                while (true)
-                {
-                    var payload = new WireReader(connection.Read(out var type));
-                    var now = ClockSync.NowUs();
-                    Interlocked.Exchange(ref s_LastHeardUs, now);
-                    switch (type)
-                    {
-                        case MessageType.Pong:
-                            s_Clock.Add(payload.I64(), payload.I64(), now);
-                            break;
-                        case MessageType.DeviceInfo:
-                            lock (s_Lock)
-                            {
-                                s_Device = DeviceInfo.Read(payload);
-                                s_DeviceChanged = true;
-                            }
-                            break;
-                        case MessageType.Touch:
-                            TouchQueue.Read(payload, touches);
-                            lock (s_Lock)
-                            {
-                                // Nothing may follow the cancel that ended this connection's touches.
-                                if (s_Control != connection)
-                                    return;
-                                foreach (var touch in touches)
-                                    s_Input?.Enqueue(touch);
-                            }
-                            break;
-                        case MessageType.Sensor:
-                            s_Input?.Enqueue(SensorSample.Read(payload));
-                            break;
-                        case MessageType.Key:
-                            s_Input?.Enqueue((RemoteKey)payload.U8());
-                            break;
-                        case MessageType.Text:
-                            s_Keyboard.Receive(TextInput.Read(payload));
-                            break;
-                        case MessageType.Environment:
-                            s_Environment = PhoneEnvironment.Read(payload);
-                            break;
-                        case MessageType.AppState:
-                            s_AppLeft = payload.U8() != 0;
-                            break;
-                    }
-                }
+                session.Run();
             }
             finally
             {
-                lock (s_Lock)
+                session.Dispose();
+                lock (s_SessionLock)
                 {
-                    if (s_Control == connection)
+                    if (s_Session == session)
                     {
-                        s_Control = null;
-                        s_DeviceChanged = true;
-                        s_Input?.ConnectionChanged(s_Clock);
+                        s_Session = null;
+                        s_Input.Follow(null);
                     }
                 }
             }
         }
 
-        static void ServeVideo(RemoteServer.Client client)
+        static void ServeVideo(Connection connection, ulong clientId)
         {
-            lock (s_Lock)
+            var session = s_Session;
+            if (session == null || session.ClientId != clientId)
+                return;
+            session.AttachVideo(connection);
+            while (true)
             {
-                if (s_Control == null || s_ClientId != client.Hello.ClientId)
-                    return;
-                s_PendingVideo?.Dispose();
-                s_PendingVideo = client.Connection;
-            }
-            // The main thread creates the stream; reading starts once it exists.
-            while (client.Connection.IsOpen)
-            {
-                var video = s_Video;
-                if (video != null && video.Owns(client.Connection))
-                {
-                    video.ReadLoop();
-                    return;
-                }
-                s_VideoAttached.Wait(100);
+                var payload = new WireReader(connection.Read(out var type));
+                // The main thread makes the stream when the game plays.
+                if (s_Video is { } video && video.Owns(connection))
+                    video.Receive(type, payload);
             }
         }
 
@@ -285,14 +215,7 @@ namespace Clerin.UnityRemote
             switch (change)
             {
                 case PlayModeStateChange.EnteredPlayMode:
-                    FrameHook.FrameRendered += OnFrameRendered;
-                    FrameHook.Install();
-                    s_DeviceChanged = true;
-                    s_AppLeft = false;
-                    s_FrameUs = 0;
-                    // Another editor may have taken over the phone's tunnel meanwhile.
-                    if (!IsConnected && s_Phone != null)
-                        ThreadPool.QueueUserWorkItem(_ => s_Phone?.OpenTunnel());
+                    BeginPlay();
                     break;
                 case PlayModeStateChange.ExitingPlayMode:
                     EndPlay();
@@ -303,159 +226,86 @@ namespace Clerin.UnityRemote
             }
         }
 
+        static void BeginPlay()
+        {
+            // Started already when this follows a script reload.
+            if (s_Frames != null || s_Server == null)
+                return;
+            s_Frames = new GameFrames();
+            AppSwitch.Reset();
+            FrameHook.FrameRendered += OnFrameRendered;
+            FrameHook.Install();
+            // Another editor may have taken over the phone's tunnel meanwhile.
+            if (s_Session == null && s_Phone is { } phone)
+                ThreadPool.QueueUserWorkItem(_ => phone.OpenTunnel());
+        }
+
         static void EndPlay()
         {
             FrameHook.FrameRendered -= OnFrameRendered;
             FrameHook.Uninstall();
-            s_Keyboard.Hide(s_Control);
-            AppSwitch.Forget();
-            s_AppLeft = false;
-            CloseInput();
+            s_Frames = null;
+            AppSwitch.Reset();
+            s_Input.End(s_Session);
             CloseVideo();
-        }
-
-        // Forget the object before disposing it: an exception must not repeat on every editor update.
-        static void CloseInput()
-        {
-            var input = s_Input;
-            s_Input = null;
-            input?.Dispose();
         }
 
         static void CloseVideo()
         {
+            // Forget the object before disposing it: an exception must not repeat on every editor update.
             var video = s_Video;
             s_Video = null;
             video?.Dispose();
-            s_VideoAttached.Reset();
         }
 
         static void Update()
         {
-            Interlocked.Exchange(ref s_LastUpdateUs, ClockSync.NowUs());
-            var control = s_Control;
-            if (control != null)
-                SendState(control);
-            else
-                ViewHidden = false;
-            UpdatePlaying();
-            if (control != null && EditorApplication.isPlaying && !EditorApplication.isPaused && UnseenFor(k_UnseenUs))
+            s_Heartbeat?.EditorUpdated();
+            var session = s_Session;
+            var step = s_Frames?.TakeStep() ?? false;
+            session?.Report(CurrentState(), s_Input.EnabledSensors);
+            if (s_Frames == null)
+                return;
+            AppSwitch.Update(session != null);
+            s_Input.Update(session);
+            UpdateVideo(session);
+            PhoneView.Update(session?.Device, session?.Environment);
+            if (step)
+                s_Video?.CaptureStep();
+            if (session != null && s_Frames.IsCovered)
                 CoveredGameLimit.Wait();
         }
 
-        /// <summary>Whether frames pass without a picture because another tab covers the game.</summary>
-        static bool UnseenFor(long us) => ClockSync.NowUs() - s_LastRenderUs > us && Time.frameCount - s_CapturedFrame > 5;
-
-        static void UpdatePlaying()
+        static GameState CurrentState()
         {
-            if (!EditorApplication.isPlaying)
-                return;
-            var control = s_Control;
-            var connected = control != null;
-            if (s_AppLeft)
-                AppSwitch.Leave();
-            else if (connected)
-                AppSwitch.Return();
-            if (connected && !EditorApplication.isPaused)
-                s_Keyboard.Update(control);
-            if (s_Input != null && s_Input.HasSensors != RemoteSettings.Sensors && s_Input.CanClose)
-                CloseInput();
-            if (connected && s_Input == null)
-                s_Input = new RemoteInput(s_Clock);
-            else if (!connected && s_Input != null && s_Input.CanClose)
-                CloseInput();
-            if (s_Video != null && !s_Video.IsOpen)
-                CloseVideo();
-
-            Connection pending;
-            DeviceInfo device = null;
-            lock (s_Lock)
-            {
-                pending = s_PendingVideo;
-                s_PendingVideo = null;
-                if (s_DeviceChanged)
-                    device = s_Device;
-                s_DeviceChanged = false;
-            }
-            if (pending != null)
-            {
-                CloseVideo();
-                s_Video = new VideoStream(pending, s_Clock, VideoFor(s_Device));
-                s_VideoAttached.Set();
-            }
-            if (s_Video != null)
-                s_Video.Settings = VideoFor(s_Device);
-            // The details of the last phone outlive its connection; without a phone the editor stays as it is.
-            if (connected && device != null)
-                PhoneView.Apply(device);
-            PhoneView.Update(s_Environment);
-            if (EditorApplication.isPaused)
-                CaptureStep();
-        }
-
-        /// <summary>Another tab covers the game, so Unity does not render it.</summary>
-        public static bool ViewHidden { get; private set; }
-
-        /// <summary>Call after changing how the editor should show the phone.</summary>
-        public static void RefreshView() => s_DeviceChanged = true;
-
-        /// <summary>How fast the game itself renders; 0 when unknown.</summary>
-        public static float GameFps => s_FrameUs > 0 ? 1_000_000 / s_FrameUs : 0;
-
-        static VideoSettings VideoFor(DeviceInfo device) => device == null ? RemoteSettings.Video : RemoteSettings.Video.LimitTo(device.RefreshRate);
-
-        /// <summary>What the phone last said about its settings.</summary>
-        public static PhoneEnvironment Environment => s_Environment;
-
-        static void SendState(Connection control)
-        {
-            var state = !EditorApplication.isPlaying ? RemotePlayState.Editing
-                : EditorApplication.isPaused ? RemotePlayState.Paused : RemotePlayState.Playing;
-            var orientations = PhoneView.Orientations;
+            var play = s_Frames == null ? RemotePlayState.Editing : EditorApplication.isPaused ? RemotePlayState.Paused : RemotePlayState.Playing;
             var flags = PlayerSettings.Android.renderOutsideSafeArea ? 0 : RemoteStateFlags.InsideSafeArea;
-            // Frames that pass without a picture. After a stall or pause the first picture is only a frame away.
-            if (state != RemotePlayState.Playing)
-                s_LastRenderUs = ClockSync.NowUs();
-            else if (UnseenFor(k_HiddenUs))
+            if (ViewHidden)
                 flags |= RemoteStateFlags.ViewHidden;
-            ViewHidden = (flags & RemoteStateFlags.ViewHidden) != 0;
-            var error = s_Video?.Error;
-            var sensors = s_Input?.EnabledSensors ?? 0;
-            if (s_StateDirty || state != s_SentState || orientations != s_SentOrientations || flags != s_SentFlags || error != s_SentError)
-                control.Send(new WireWriter().Begin(MessageType.State).U8((byte)state).U8((byte)orientations).U8((byte)flags)
-                    .Str(PlayerSettings.productName).Str(error).End());
-            if (s_StateDirty || sensors != s_SentSensors)
-                control.Send(new WireWriter().Begin(MessageType.SensorRequest).U32(sensors).End());
-            s_StateDirty = false;
-            s_SentState = state;
-            s_SentOrientations = orientations;
-            s_SentFlags = flags;
-            s_SentError = error;
-            s_SentSensors = sensors;
+            return new GameState(play, PhoneView.Orientations, flags, PlayerSettings.productName, s_Video?.Error);
         }
 
-        // One update after the step, so the view has certainly been drawn.
-        static void CaptureStep()
+        static void UpdateVideo(PhoneSession session)
         {
-            var frame = Time.frameCount;
-            if (frame == s_SeenFrame && frame != s_CapturedFrame && s_Video != null)
+            if (s_Video is { IsOpen: false })
+                CloseVideo();
+            // The phone's display limits the frame rate, so wait for its description.
+            if (session?.Device is not { } device)
+                return;
+            var settings = RemoteSettings.VideoFor(device);
+            if (session.Video is { IsOpen: true } connection && !(s_Video?.Owns(connection) ?? false))
             {
-                s_CapturedFrame = frame;
-                s_Video.CaptureStep();
+                CloseVideo();
+                s_Video = new VideoStream(connection, session.Clock, settings);
             }
-            s_SeenFrame = frame;
+            if (s_Video is { } video)
+                video.Settings = settings;
         }
 
         static void OnFrameRendered()
         {
-            s_CapturedFrame = Time.frameCount;
-            var now = ClockSync.NowUs();
-            var frameUs = (float)(now - s_LastRenderUs);
-            // A pause or an import says nothing about the game's speed.
-            if (frameUs < 500_000)
-                s_FrameUs = s_FrameUs == 0 ? frameUs : Mathf.Lerp(s_FrameUs, frameUs, 0.02f);
-            s_LastRenderUs = now;
-            s_Input?.FrameRendered();
+            s_Frames.Rendered();
+            s_Input.FrameRendered();
             PhoneView.FrameRendered();
             s_Video?.Capture();
         }

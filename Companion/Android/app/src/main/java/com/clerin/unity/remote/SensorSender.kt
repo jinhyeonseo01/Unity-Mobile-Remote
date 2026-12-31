@@ -27,20 +27,18 @@ class SensorSender(context: Context, private val send: (Message) -> Unit) : Sens
         val index = TYPES.indexOf(event.sensor.type)
         // Sensor times also count the time the phone slept, unlike the clock everything else uses.
         val slept = SystemClock.elapsedRealtimeNanos() - System.nanoTime()
-        val message = Message(Protocol.SENSOR).u8(index).i64((event.timestamp - slept) / 1000)
+        val timeUs = (event.timestamp - slept) / 1000
         val v = event.values
-        when (event.sensor.type) {
+        send(when (event.sensor.type) {
             Sensor.TYPE_ROTATION_VECTOR -> {
                 SensorManager.getQuaternionFromVector(quaternion, v)
-                message.f32(quaternion[1]).f32(quaternion[2]).f32(quaternion[3]).f32(quaternion[0])
+                AppMessages.sensor(index, timeUs, quaternion[1], quaternion[2], quaternion[3], quaternion[0])
             }
-            Sensor.TYPE_GYROSCOPE -> message.f32(v[0]).f32(v[1]).f32(v[2]).f32(0f)
-            Sensor.TYPE_MAGNETIC_FIELD -> message.f32(v[0]).f32(v[1]).f32(v[2]).f32(0f)
-            Sensor.TYPE_LIGHT, Sensor.TYPE_PROXIMITY -> message.f32(v[0]).f32(0f).f32(0f).f32(0f)
+            Sensor.TYPE_GYROSCOPE, Sensor.TYPE_MAGNETIC_FIELD -> AppMessages.sensor(index, timeUs, v[0], v[1], v[2])
+            Sensor.TYPE_LIGHT, Sensor.TYPE_PROXIMITY -> AppMessages.sensor(index, timeUs, v[0])
             // Unity measures acceleration in g, pointing the other way.
-            else -> message.f32(-v[0] / G).f32(-v[1] / G).f32(-v[2] / G).f32(0f)
-        }
-        send(message)
+            else -> AppMessages.sensor(index, timeUs, -v[0] / G, -v[1] / G, -v[2] / G)
+        })
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit

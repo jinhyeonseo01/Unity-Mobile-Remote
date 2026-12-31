@@ -1,0 +1,126 @@
+package com.clerin.unity.remote
+
+import java.nio.ByteBuffer
+
+/** Distances from each edge, or the edges of a rectangle, in pixels. */
+data class Edges(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    companion object {
+        val NONE = Edges(0, 0, 0, 0)
+    }
+}
+
+/** The phone, and its screen the way it is held now. */
+data class DeviceInfo(
+    val width: Int,
+    val height: Int,
+    val dpi: Float,
+    /** The highest one the display can do. */
+    val refreshRate: Float,
+    /** Quarter turns: 0 portrait, 1 landscape left, 2 upside down, 3 landscape right. */
+    val rotation: Int,
+    val insets: Edges,
+    val cutouts: List<Edges>,
+    val manufacturer: String,
+    val model: String,
+    val os: String,
+    val memoryMb: Int,
+    val decoder: String,
+    val lowLatency: Boolean,
+    val decoderFps: Float,
+)
+
+/** One finger, relative to the video: 0..1 from its top left. The radius is a fraction of its width. */
+class Touch(val id: Int, val phase: Int, val x: Float, val y: Float, val pressure: Float, val radius: Float) {
+    companion object {
+        const val BEGAN = 1
+        const val MOVED = 2
+        const val ENDED = 3
+        const val CANCELED = 4
+    }
+}
+
+enum class PlayState { EDITING, PLAYING, PAUSED }
+
+/** What the editor says about the game. */
+class GameState(val play: PlayState, val orientations: Int, private val flags: Int, val project: String, val error: String) {
+    /** The game does not draw beside the camera cutout. */
+    val insideSafeArea get() = flags and 1 != 0
+    /** Another tab covers the game in the editor. */
+    val viewHidden get() = flags and 2 != 0
+}
+
+/** A text field of the game that has focus in the editor. */
+class GameField(
+    val id: Int,
+    val revision: Int,
+    val type: Int,
+    val multiline: Boolean,
+    val secure: Boolean,
+    val limit: Int,
+    val text: String,
+    val placeholder: String,
+)
+
+/** The layout of every message the app sends. Docs/Protocol.md describes the fields; the package reads them in PhoneMessages.cs. */
+object AppMessages {
+    fun hello(role: Int, clientId: Long, appVersion: String) = Message(Protocol.HELLO)
+        .i32(Protocol.MAGIC).u16(Protocol.VERSION).u16(Protocol.MIN_VERSION).u8(role).i64(clientId).str(appVersion)
+
+    fun deviceInfo(info: DeviceInfo): Message {
+        val message = Message(Protocol.DEVICE_INFO).i32(info.width).i32(info.height).f32(info.dpi).f32(info.refreshRate)
+            .u8(info.rotation).edges(info.insets).u8(info.cutouts.size)
+        info.cutouts.forEach { message.edges(it) }
+        val gpu = "" // reserved
+        return message.str(info.manufacturer).str(info.model).str(info.os).i32(info.memoryMb).str(gpu)
+            .str(info.decoder).flag(info.lowLatency).f32(info.decoderFps)
+    }
+
+    fun environment(locale: String, network: Int, powerSave: Boolean, refreshRate: Float) =
+        Message(Protocol.ENVIRONMENT).str(locale).u8(network).flag(powerSave).f32(refreshRate)
+
+    /** All fingers that changed at one moment. */
+    fun touches(timeUs: Long, touches: List<Touch>): Message {
+        val message = Message(Protocol.TOUCH).i64(timeUs).u8(touches.size)
+        for (t in touches) message.u8(t.id).u8(t.phase).f32(t.x).f32(t.y).f32(t.pressure).f32(t.radius)
+        return message
+    }
+
+    fun sensor(sensor: Int, timeUs: Long, x: Float, y: Float = 0f, z: Float = 0f, w: Float = 0f) =
+        Message(Protocol.SENSOR).u8(sensor).i64(timeUs).f32(x).f32(y).f32(z).f32(w)
+
+    fun back() = Message(Protocol.KEY).u8(Protocol.KEY_BACK)
+
+    fun text(field: Int, revision: Int, status: Int, caret: Int, text: String) =
+        Message(Protocol.TEXT).i32(field).i32(revision).u8(status).i32(caret).str(text)
+
+    fun appState(left: Boolean) = Message(Protocol.APP_STATE).flag(left)
+
+    fun pong(editorUs: Long, nowUs: Long) = Message(Protocol.PONG).i64(editorUs).i64(nowUs)
+
+    fun videoReceived(frameId: Long, nowUs: Long) = Message(Protocol.VIDEO_RECEIVED).i64(frameId).i64(nowUs)
+
+    fun videoShown(frameId: Long, decodedUs: Long, shownUs: Long) =
+        Message(Protocol.VIDEO_SHOWN).i64(frameId).i64(decodedUs).i64(shownUs)
+
+    fun needKeyFrame() = Message(Protocol.VIDEO_NEED_KEY_FRAME)
+
+    private fun Message.edges(e: Edges) = i32(e.left).i32(e.top).i32(e.right).i32(e.bottom)
+    private fun Message.flag(value: Boolean) = u8(if (value) 1 else 0)
+}
+
+/** Reads what the editor sends; the package writes it in EditorMessages.cs. */
+object EditorMessages {
+    fun state(body: ByteBuffer) =
+        GameState(PlayState.entries.getOrElse(body.u8()) { PlayState.EDITING }, body.u8(), body.u8(), body.str(), body.str())
+
+    /** Null when no text field has focus. */
+    fun keyboard(body: ByteBuffer): GameField? {
+        val visible = body.u8() != 0
+        val id = body.getInt()
+        if (!visible) return null
+        val revision = body.getInt()
+        val type = body.u8()
+        val flags = body.u8()
+        return GameField(id, revision, type, flags and 1 != 0, flags and 2 != 0, body.getInt(), body.str(), body.str())
+    }
+}

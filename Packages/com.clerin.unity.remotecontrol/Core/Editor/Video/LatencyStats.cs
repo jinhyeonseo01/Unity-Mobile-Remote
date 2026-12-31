@@ -1,19 +1,32 @@
 using System;
+using System.Collections.Generic;
 
 namespace Clerin.UnityRemote
 {
-    /// <summary>Where the time of one frame went, in milliseconds.</summary>
+    /// <summary>Where the time of a typical frame went, in milliseconds.</summary>
     struct LatencyReport
     {
         public int Frames;
         public float Fps;
-        public float Encode, Transport, Decode, Display, Total, TotalP95;
+        public float Encode, Transport, Decode, Display, Total;
+        /// <summary>One frame in twenty takes longer than this.</summary>
+        public float TotalP95;
     }
 
-    /// <summary>Rolling per-stage latency of the last few seconds. Thread safe.</summary>
+    /// <summary>
+    /// Follows every frame from its capture to the phone's display and reports the last few seconds.
+    /// All times are on the editor's clock. Thread safe.
+    /// </summary>
     sealed class LatencyStats
     {
         const int k_Window = 240;
+        /// <summary>Frames the phone skipped are never reported as shown; forget them after this many newer ones.</summary>
+        const ulong k_ForgetAfter = 120;
+
+        struct Way
+        {
+            public long CapturedUs, EncodedUs, ReceivedUs;
+        }
 
         struct Sample
         {
@@ -21,31 +34,74 @@ namespace Clerin.UnityRemote
             public float Encode, Transport, Decode, Display, Total;
         }
 
+        readonly Dictionary<ulong, Way> m_OnTheWay = new Dictionary<ulong, Way>();
         readonly Sample[] m_Samples = new Sample[k_Window];
         readonly float[] m_Sorted = new float[k_Window];
         readonly object m_Lock = new object();
         int m_Count;
 
-        /// <summary>All times on the editor clock.</summary>
-        public void Add(long capturedUs, long encodedUs, long receivedUs, long decodedUs, long shownUs)
+        public void Captured(ulong frameId, long nowUs)
         {
             lock (m_Lock)
+            {
+                m_OnTheWay[frameId] = new Way { CapturedUs = nowUs };
+                if (frameId > k_ForgetAfter)
+                    m_OnTheWay.Remove(frameId - k_ForgetAfter);
+            }
+        }
+
+        /// <summary>Returns when the frame was captured, or 0 when it is not known.</summary>
+        public long Encoded(ulong frameId, long encodedUs)
+        {
+            lock (m_Lock)
+            {
+                if (!m_OnTheWay.TryGetValue(frameId, out var way))
+                    return 0;
+                way.EncodedUs = encodedUs;
+                m_OnTheWay[frameId] = way;
+                return way.CapturedUs;
+            }
+        }
+
+        /// <summary>Returns how long the way from the encoder to the phone took, or null when the frame is not known.</summary>
+        public long? Received(ulong frameId, long receivedUs)
+        {
+            lock (m_Lock)
+            {
+                if (!m_OnTheWay.TryGetValue(frameId, out var way))
+                    return null;
+                way.ReceivedUs = receivedUs;
+                m_OnTheWay[frameId] = way;
+                return receivedUs - way.EncodedUs;
+            }
+        }
+
+        public void Shown(ulong frameId, long decodedUs, long shownUs)
+        {
+            lock (m_Lock)
+            {
+                if (!m_OnTheWay.Remove(frameId, out var way) || way.ReceivedUs == 0)
+                    return;
                 m_Samples[m_Count++ % k_Window] = new Sample
                 {
                     ShownUs = shownUs,
-                    Encode = (encodedUs - capturedUs) / 1000f,
-                    Transport = (receivedUs - encodedUs) / 1000f,
-                    Decode = (decodedUs - receivedUs) / 1000f,
+                    Encode = (way.EncodedUs - way.CapturedUs) / 1000f,
+                    Transport = (way.ReceivedUs - way.EncodedUs) / 1000f,
+                    Decode = (decodedUs - way.ReceivedUs) / 1000f,
                     Display = (shownUs - decodedUs) / 1000f,
-                    Total = (shownUs - capturedUs) / 1000f,
+                    Total = (shownUs - way.CapturedUs) / 1000f,
                 };
+            }
         }
 
         /// <summary>Start over, so that numbers of different sizes and rates do not mix.</summary>
         public void Clear()
         {
             lock (m_Lock)
+            {
+                m_OnTheWay.Clear();
                 m_Count = 0;
+            }
         }
 
         public LatencyReport Report()

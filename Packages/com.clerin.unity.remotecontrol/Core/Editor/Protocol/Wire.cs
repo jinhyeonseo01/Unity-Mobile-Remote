@@ -72,9 +72,6 @@ namespace Clerin.UnityRemote
 
         public WireWriter(int capacity = 256) => m_Buffer = new byte[capacity];
 
-        public byte[] Buffer => m_Buffer;
-        public int Length => m_Length;
-
         public WireWriter Begin(MessageType type)
         {
             m_Length = 0;
@@ -131,6 +128,7 @@ namespace Clerin.UnityRemote
 
         public WireReader(ReadOnlySpan<byte> data) => m_Data = data;
 
+        /// <summary>Check this before reading a field that an older peer does not send.</summary>
         public int Remaining => m_Data.Length;
 
         ReadOnlySpan<byte> Take(int count)

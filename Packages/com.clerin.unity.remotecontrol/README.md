@@ -41,6 +41,8 @@ Menu names differ a little between manufacturers.
 2. Press **Install app**. The app is installed and opens on the phone.
 3. Press **Play**. The game appears on the phone.
 
+The app (about 0.7 MB) is downloaded from this repository's GitHub releases the first time, so the PC needs an internet connection then. When a newer app is available, the window offers **Update app**.
+
 From then on, just open the app on the phone and press Play. If you unplug the cable and plug it in again, the phone reconnects by itself.
 
 Without a connected phone, Play works as usual: the view, the simulated device and the quality level stay as you left them. If the phone connects while the game is playing, the editor switches to it then.
@@ -71,7 +73,7 @@ If the game fixes its orientation with `Screen.orientation`, the phone follows. 
 | **Pause with app** | Whether leaving the app pauses the game |
 | **Android quality level** | Whether to play with the quality level Android builds start with. Applies from the next Play |
 
-You can change settings while playing, and apart from the quality level they apply at once. The game and the connection keep running. A new resolution, frame rate or bitrate starts the video again, which pauses the picture for about 0.2–0.4 seconds.
+You can change settings while playing, and apart from the quality level they apply at once. The game and the connection keep running. A new resolution, frame rate or bitrate starts the video again, which pauses the picture for about 0.1–0.2 seconds.
 
 Settings are stored for you on this PC. Your project's files are not changed.
 
@@ -160,4 +162,4 @@ Not tested yet: the editor on Direct3D 11, graphics cards from makers other than
 
 ## Security
 
-The editor accepts connections only on the PC's own address (127.0.0.1), and the phone reaches it only through USB debugging. The app does not have the internet permission.
+The editor accepts connections only on the PC's own address (127.0.0.1), and the phone reaches it only through USB debugging. The app does not have the internet permission. The editor installs a downloaded app only if it matches the checksum in this package.

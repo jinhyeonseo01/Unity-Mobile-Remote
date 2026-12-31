@@ -6,7 +6,7 @@ import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Mirrors Core/Editor/Protocol in the Unity package. */
+/** Mirrors Wire.cs in the Unity package. */
 object Protocol {
     const val MAGIC = 0x54524D43
     const val VERSION = 1
@@ -18,8 +18,10 @@ object Protocol {
     const val ROLE_CONTROL = 0
     const val ROLE_VIDEO = 1
 
+    // The two handshake messages never change shape, whatever the protocol version.
     const val HELLO = 1
     const val HELLO_ACK = 2
+    // Phone to editor, control socket.
     const val DEVICE_INFO = 10
     const val TOUCH = 11
     const val SENSOR = 12
@@ -28,22 +30,26 @@ object Protocol {
     const val TEXT = 15
     const val APP_STATE = 16
     const val ENVIRONMENT = 17
+
+    // Phone to editor, video socket.
     const val VIDEO_RECEIVED = 20
     const val VIDEO_SHOWN = 21
     const val VIDEO_NEED_KEY_FRAME = 22
+
+    // Editor to phone, control socket.
     const val PING = 40
     const val STATE = 41
     const val SENSOR_REQUEST = 42
     const val KEYBOARD = 43
 
-    const val KEY_BACK = 1
+    // Editor to phone, video socket.
     const val VIDEO_CONFIG = 50
     const val VIDEO_FRAME = 51
 
+    /** Bytes of a video frame before its H.264 data. */
     const val VIDEO_FRAME_HEADER = 17
 
-    fun hello(role: Int, clientId: Long, appVersion: String) = Message(HELLO)
-        .i32(MAGIC).u16(VERSION).u16(MIN_VERSION).u8(role).i64(clientId).str(appVersion)
+    const val KEY_BACK = 1
 }
 
 /** Builds one message: [u16 type][u32 length][payload], little endian. */

@@ -1,10 +1,8 @@
-using System.Runtime.InteropServices;
-
 namespace Clerin.UnityRemote
 {
     /// <summary>
-    /// Estimates how far the phone's clock is ahead of ours. The answer with the shortest round trip
-    /// of the recent past is the most accurate one.
+    /// Estimates how far the phone's clock is ahead of <see cref="EditorClock"/>. The answer with the shortest
+    /// round trip of the recent past is the most accurate one. Thread safe.
     /// </summary>
     sealed class ClockSync
     {
@@ -14,27 +12,6 @@ namespace Clerin.UnityRemote
         readonly object m_Lock = new object();
         int m_Count;
         long m_Offset;
-
-#if UNITY_EDITOR_WIN
-        [DllImport("kernel32.dll")] static extern bool QueryPerformanceCounter(out long ticks);
-        [DllImport("kernel32.dll")] static extern bool QueryPerformanceFrequency(out long ticksPerSecond);
-
-        static readonly long s_Frequency = QueryPerformanceFrequency(out var frequency) ? frequency : 1;
-#endif
-
-        /// <summary>
-        /// Microseconds on the clock the native encoder stamps packets with. Stopwatch counts from
-        /// another starting point in Unity, so the two must not be mixed.
-        /// </summary>
-        public static long NowUs()
-        {
-#if UNITY_EDITOR_WIN
-            QueryPerformanceCounter(out var ticks);
-            return ticks / s_Frequency * 1_000_000 + ticks % s_Frequency * 1_000_000 / s_Frequency;
-#else
-            return System.Diagnostics.Stopwatch.GetTimestamp() * 1_000_000 / System.Diagnostics.Stopwatch.Frequency;
-#endif
-        }
 
         public bool IsReady
         {

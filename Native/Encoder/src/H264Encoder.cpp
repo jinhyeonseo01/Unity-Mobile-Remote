@@ -388,13 +388,15 @@ bool H264Encoder::WaitPacket(int timeoutMs, Packet& out) {
     return true;
 }
 
+void H264Encoder::Cancel() {
+    std::lock_guard lock(mutex_);
+    stopping_ = true;
+    inputCv_.notify_all();
+    packetCv_.notify_all();
+}
+
 void H264Encoder::Stop() {
-    {
-        std::lock_guard lock(mutex_);
-        stopping_ = true;
-        inputCv_.notify_all();
-        packetCv_.notify_all();
-    }
+    Cancel();
     if (inputThread_.joinable()) inputThread_.join();
     if (transform_) {
         transform_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);

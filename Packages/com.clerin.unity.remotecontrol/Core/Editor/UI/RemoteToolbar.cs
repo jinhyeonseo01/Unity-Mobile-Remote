@@ -1,9 +1,11 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.Toolbars;
 
 namespace Clerin.UnityRemote
 {
     /// <summary>Shows the phone in the main toolbar and opens the window.</summary>
+    [NoAutoStaticsCleanup]
     static class RemoteToolbar
     {
         const string k_Path = "Unity Remote/Phone";

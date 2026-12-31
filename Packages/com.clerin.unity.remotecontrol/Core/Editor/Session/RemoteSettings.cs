@@ -27,7 +27,12 @@ namespace Clerin.UnityRemote
             }
         }
 
-        public static VideoSettings Video => VideoSettings.For(Preset, CustomVideo);
+        /// <summary>The chosen video as this phone can show it; without a phone, as it was chosen.</summary>
+        public static VideoSettings VideoFor(DeviceInfo device)
+        {
+            var video = VideoSettings.For(Preset, CustomVideo);
+            return device == null ? video : video.LimitTo(device.RefreshRate);
+        }
 
         /// <summary>Which editor view takes the phone's shape during Play Mode.</summary>
         public static RemoteView View

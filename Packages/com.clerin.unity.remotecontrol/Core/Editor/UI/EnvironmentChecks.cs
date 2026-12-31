@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -25,6 +26,7 @@ namespace Clerin.UnityRemote
     }
 
     /// <summary>Compares this computer, the project and the phone with what the remote needs.</summary>
+    [NoAutoStaticsCleanup]
     static class EnvironmentChecks
     {
         const int k_MeasuredFrames = 200;
@@ -39,6 +41,7 @@ namespace Clerin.UnityRemote
         {
             var problems = new List<EnvironmentProblem>();
             CheckComputer(problems);
+            CheckApp(problems);
             if (RemoteHost.Status >= RemoteStatus.Connected)
             {
                 CheckView(problems);
@@ -67,6 +70,14 @@ namespace Clerin.UnityRemote
                 problems.Add(new EnvironmentProblem("The graphics card cannot encode video: " + s_EncoderError, true));
         }
 
+        /// <summary>An app that is too old to work is not a note but the window's next step.</summary>
+        static void CheckApp(List<EnvironmentProblem> problems)
+        {
+            if (RemoteHost.Status < RemoteStatus.OpenApp || RemoteHost.Installing || RemoteHost.AppUpdateReason is not { } reason)
+                return;
+            problems.Add(new EnvironmentProblem(RemoteHost.InstallError ?? reason, false, "Update app", RemoteHost.InstallApp));
+        }
+
         /// <summary>Opens the encoder once; that is the only reliable way to know whether it works.</summary>
         static void FindEncoder()
         {
@@ -90,7 +101,7 @@ namespace Clerin.UnityRemote
             var environment = RemoteHost.Environment;
             if (device == null)
                 return;
-            var video = RemoteSettings.Video.LimitTo(device.RefreshRate);
+            var video = RemoteSettings.VideoFor(device);
             if (!device.LowLatencyDecoder)
                 problems.Add(new EnvironmentProblem("The phone has no low-latency video decoder, so the picture may lag a little."));
             if (video.ShortSide == VideoSettings.Original && device.DecoderFps < video.Fps)
@@ -130,7 +141,7 @@ namespace Clerin.UnityRemote
                 problems.Add(new EnvironmentProblem("Android Build Support is not installed. Add it to this editor in the Unity Hub."));
             else if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 problems.Add(new EnvironmentProblem("The build target is not Android, so UNITY_ANDROID code and Android texture formats are not in use" +
-                    (RemoteSettings.MatchQuality && PhoneView.AndroidQuality < 0 ? ", and this project leaves its Android quality level out of the current target." : "."),
+                    (RemoteSettings.MatchQuality && EditorInternals.AndroidQuality < 0 ? ", and this project leaves its Android quality level out of the current target." : "."),
                     false, EditorApplication.isPlaying ? null : "Switch to Android", SwitchToAndroid));
         }
 

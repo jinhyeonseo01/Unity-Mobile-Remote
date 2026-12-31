@@ -4,6 +4,8 @@ using System.Text;
 
 namespace Clerin.UnityRemote
 {
+    enum PacketResult { TooLarge = -2, Stopped = -1, None = 0, Ready = 1 }
+
     /// <summary>Hardware H.264 encoder in UnityRemoteEncoder.dll (source: Native/Encoder).</summary>
     sealed class NativeEncoder : IDisposable
     {
@@ -38,6 +40,7 @@ namespace Clerin.UnityRemote
         [DllImport(k_Library)] static extern int RemoteEncoder_GetName(int id, byte[] buffer, int capacity);
 
         readonly int m_Id;
+        volatile bool m_Disposed;
 
         NativeEncoder(int id) => m_Id = id;
 
@@ -74,16 +77,25 @@ namespace Clerin.UnityRemote
             }
         }
 
+        /// <summary>Whether it stopped because it is no longer needed, and not because something failed.</summary>
+        public bool IsDisposed => m_Disposed;
+
         /// <summary>Data for exactly one render event.</summary>
         public IntPtr PrepareFrame(IntPtr texture, ulong frameId) => RemoteEncoder_PrepareFrame(m_Id, texture, frameId);
 
-        /// <summary>1: packet, 0: timeout, -1: stopped, -2: packet did not fit.</summary>
-        public int WaitPacket(int timeoutMs, byte[] buffer, out PacketInfo info) =>
-            RemoteEncoder_WaitPacket(m_Id, timeoutMs, buffer, buffer.Length, out info);
+        /// <summary>Waits for the next compressed frame. One that is too large is lost, and the next will be a key frame.</summary>
+        public PacketResult WaitPacket(int timeoutMs, byte[] buffer, out PacketInfo info) =>
+            (PacketResult)RemoteEncoder_WaitPacket(m_Id, timeoutMs, buffer, buffer.Length, out info);
 
         public void RequestKeyFrame() => RemoteEncoder_RequestKeyFrame(m_Id);
         public void SetBitrate(int bitrate) => RemoteEncoder_SetBitrate(m_Id, bitrate);
-        public void Dispose() => RemoteEncoder_Destroy(m_Id);
+
+        /// <summary>Also ends a WaitPacket on another thread.</summary>
+        public void Dispose()
+        {
+            m_Disposed = true;
+            RemoteEncoder_Destroy(m_Id);
+        }
 
         static string Text(Func<int, byte[], int, int> read, int id)
         {

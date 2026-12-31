@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Clerin.UnityRemote.PlayMode
@@ -8,6 +9,7 @@ namespace Clerin.UnityRemote.PlayMode
     /// Tells the editor when a frame, including overlay UI, has been rendered.
     /// Lives in its own assembly because editor-only assemblies cannot contain MonoBehaviours.
     /// </summary>
+    [NoAutoStaticsCleanup]
     [AddComponentMenu("")]
     public sealed class FrameHook : MonoBehaviour
     {

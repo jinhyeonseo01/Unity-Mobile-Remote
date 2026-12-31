@@ -1,3 +1,4 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
@@ -7,14 +8,33 @@ namespace Clerin.UnityRemote
     /// Leaving the app on the phone pauses the game the way Android does: scripts get OnApplicationFocus and
     /// OnApplicationPause, and the game stands still until you return. The editor's own pause sends neither.
     /// </summary>
+    [NoAutoStaticsCleanup]
     static class AppSwitch
     {
         static bool s_Away;
         static bool s_Paused;
 
-        public static void Leave()
+        /// <summary>
+        /// Whether the app is in the background. It says so and disconnects, so this outlives the connection until
+        /// the app connects again. Set from any thread.
+        /// </summary>
+        public static volatile bool PhoneLeft;
+
+        /// <summary>Call regularly while the game plays.</summary>
+        public static void Update(bool connected)
         {
-            if (s_Away || !EditorApplication.isPlaying || !RemoteSettings.PauseWithApp)
+            if (PhoneLeft)
+                Leave();
+            else if (connected)
+                Return();
+        }
+
+        /// <summary>Call when a game starts or ends.</summary>
+        public static void Reset() => s_Away = PhoneLeft = false;
+
+        static void Leave()
+        {
+            if (s_Away || !RemoteSettings.PauseWithApp)
                 return;
             s_Away = true;
             Broadcast("OnApplicationFocus", false);
@@ -23,7 +43,7 @@ namespace Clerin.UnityRemote
             EditorApplication.isPaused = true;
         }
 
-        public static void Return()
+        static void Return()
         {
             if (!s_Away)
                 return;
@@ -33,9 +53,6 @@ namespace Clerin.UnityRemote
             Broadcast("OnApplicationPause", false);
             Broadcast("OnApplicationFocus", true);
         }
-
-        /// <summary>The game ended meanwhile.</summary>
-        public static void Forget() => s_Away = false;
 
         static void Broadcast(string message, bool value)
         {

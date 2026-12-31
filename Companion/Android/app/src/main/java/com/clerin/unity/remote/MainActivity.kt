@@ -2,18 +2,12 @@ package com.clerin.unity.remote
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityManager
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -21,35 +15,28 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 
+/** Connects the parts of the app: what the editor sends goes to the screen, what the phone notices to the editor. */
 class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, SurfaceHolder.Callback {
+    private val client = RemoteClient(this)
+    private val screen = PhoneScreen(this)
+    private val decoder = VideoDecoder(this) { screen.refreshPeriodNs }
+    private lateinit var settings: PhoneSettings
+    private lateinit var sensors: SensorSender
+
     private lateinit var root: FrameLayout
     private lateinit var video: SurfaceView
-    private lateinit var status: View
-    private lateinit var title: TextView
-    private lateinit var detail: TextView
-    private lateinit var facts: TextView
-    private lateinit var problems: TextView
-    private lateinit var notice: TextView
-
-    private val client = RemoteClient(this)
-    private val decoder = VideoDecoder(this) { refreshPeriodNs }
-    @Volatile private var refreshPeriodNs = 16_666_667L
-    private lateinit var sensors: SensorSender
+    private lateinit var status: StatusView
+    private lateinit var notice: NoticeView
     private lateinit var keyboard: KeyboardBar
-    private lateinit var settings: PhoneSettings
 
     private var videoWidth = 0
     private var videoHeight = 0
     @Volatile private var showingVideo = false
     @Volatile private var game = GameState(PlayState.EDITING, 0, 0, "", "")
-    /** Beside the camera cutout, when the game does not draw there. */
-    private val unused = Rect()
-    @Volatile private var info = Message(Protocol.DEVICE_INFO)
-    private var sentScreen = ""
+    /** Null until the first layout. */
+    @Volatile private var device: DeviceInfo? = null
 
     // ---- lifecycle ----
 
@@ -58,14 +45,14 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         sensors = SensorSender(this, client::send)
         settings = PhoneSettings(this) {
             client.send(settings.message())
-            runOnUiThread(::updateChecks)
+            runOnUiThread(status::updateChecks)
         }
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildViews()
         goFullScreen()
-        requestFastestDisplay()
+        screen.requestFastestDisplay()
         showWaiting()
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
     }
@@ -75,7 +62,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
 
     /** Belongs to the game while it plays, as in a build. */
     private fun goBack() {
-        if (showingVideo) client.send(Message(Protocol.KEY).u8(Protocol.KEY_BACK)) else moveTaskToBack(true)
+        if (showingVideo) client.send(AppMessages.back()) else moveTaskToBack(true)
     }
 
     override fun onConfigurationChanged(config: Configuration) {
@@ -99,7 +86,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         settings.stop()
         root.removeCallbacks(updateNotice)
         // The editor pauses the game until the app connects again.
-        client.send(Message(Protocol.APP_STATE).u8(1))
+        client.send(AppMessages.appState(left = true))
         client.stop()
         sensors.request(0)
         showWaiting()
@@ -127,57 +114,19 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
                 true
             }
         }
-        title = TextView(this).apply {
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-        }
-        detail = TextView(this).apply {
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(0xffb0b0b0.toInt())
-            setPadding(0, dp(8), 0, 0)
-        }
-        facts = TextView(this).apply {
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(0xff808080.toInt())
-            setPadding(0, dp(32), 0, 0)
-        }
-        problems = TextView(this).apply {
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(0xffffc04d.toInt())
-            setPadding(0, dp(8), 0, 0)
-        }
-        status = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(32), dp(32), dp(32), dp(32))
-            setBackgroundColor(Color.BLACK)
-            isClickable = true // no touches reach the game behind it
-            addView(title)
-            addView(detail)
-            addView(facts)
-            addView(problems)
-        }
-        notice = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            background = GradientDrawable().apply {
-                setColor(0xcc000000.toInt())
-                cornerRadius = dp(20).toFloat()
-            }
-            visibility = View.GONE
-        }
+        status = StatusView(this, screen, settings)
+        notice = NoticeView(this)
         keyboard = KeyboardBar(this, client::send)
+        val fill = FrameLayout.LayoutParams.MATCH_PARENT
+        val wrap = FrameLayout.LayoutParams.WRAP_CONTENT
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            addView(video, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
-            addView(status, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            addView(notice, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(56) })
-            addView(keyboard, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+            addView(video, FrameLayout.LayoutParams(fill, fill, Gravity.CENTER))
+            addView(status, FrameLayout.LayoutParams(fill, fill))
+            addView(notice, FrameLayout.LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = (56 * resources.displayMetrics.density).toInt()
+            })
+            addView(keyboard, FrameLayout.LayoutParams(fill, wrap, Gravity.BOTTOM))
             setOnApplyWindowInsetsListener { _, insets ->
                 keyboard.onInsets(insets)
                 insets
@@ -191,8 +140,6 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         }
         setContentView(root)
     }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     @Suppress("DEPRECATION")
     private fun goFullScreen() {
@@ -209,21 +156,10 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         }
     }
 
-    /** Applies to this window only: a decoded frame waits for at most one short refresh. */
-    @Suppress("DEPRECATION")
-    private fun requestFastestDisplay() {
-        val display = windowManager.defaultDisplay
-        val current = display.mode
-        val fastest = display.supportedModes
-            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-            .maxByOrNull { it.refreshRate } ?: return
-        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
-        refreshPeriodNs = (1e9 / fastest.refreshRate).toLong()
-    }
-
     /** Largest centered rectangle with the video's shape. */
     private fun fitVideo() {
         if (videoWidth == 0 || root.width == 0) return
+        val unused = screen.unused
         val areaWidth = root.width - unused.left - unused.right
         val areaHeight = root.height - unused.top - unused.bottom
         val scale = minOf(areaWidth / videoWidth.toFloat(), areaHeight / videoHeight.toFloat())
@@ -239,39 +175,22 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         video.layoutParams = params
     }
 
-    /** Whether this phone can show the game without extra delay. Only visible while no game is. */
-    private fun updateChecks() {
-        val hz = Math.round(settings.refreshRate)
-        val fastest = Math.round(1e9 / refreshPeriodNs).toInt()
-        facts.text = getString(R.string.phone_facts, Build.VERSION.RELEASE, hz)
-        problems.text = listOfNotNull(
-            if (VideoDecoder.hasLowLatency) null else getString(R.string.no_low_latency),
-            if (settings.powerSave) getString(R.string.power_save) else null,
-            if (hz < fastest - 1) getString(R.string.slow_display, hz, fastest) else null,
-        ).joinToString("\n")
-        problems.visibility = if (problems.text.isEmpty()) View.GONE else View.VISIBLE
-    }
-
-    private fun showStatus(titleText: String, detailText: String) {
-        title.text = titleText
-        detail.text = detailText
-        updateChecks()
-        status.visibility = View.VISIBLE
+    private fun showStatus(title: String, detail: String) {
+        status.show(title, detail)
         showingVideo = false
     }
 
-    /** Says why the picture stands still, so it does not look like a broken connection. */
     private val updateNotice = object : Runnable {
         override fun run() {
-            val text = when {
-                !showingVideo -> null
-                game.play == PlayState.PAUSED -> R.string.paused
-                client.editorStalledMs() > STALL_NOTICE_MS -> R.string.editor_busy
-                game.viewHidden -> R.string.view_hidden
-                else -> null
-            }
-            if (text != null) notice.setText(text)
-            notice.visibility = if (text != null) View.VISIBLE else View.GONE
+            notice.show(
+                when {
+                    !showingVideo -> null
+                    game.play == PlayState.PAUSED -> R.string.paused
+                    client.editorStalledMs() > STALL_NOTICE_MS -> R.string.editor_busy
+                    game.viewHidden -> R.string.view_hidden
+                    else -> null
+                }
+            )
             root.postDelayed(this, 200)
         }
     }
@@ -281,84 +200,42 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         showStatus(getString(R.string.waiting), getString(R.string.waiting_detail))
     }
 
-    // ---- screen description ----
+    // ---- what the phone notices ----
 
-    override fun deviceInfo() = info
+    override fun introduction() = listOfNotNull(device?.let(AppMessages::deviceInfo), settings.message())
 
-    override fun environment() = settings.message()
-
-    @Suppress("DEPRECATION")
     private fun updateScreen() {
-        val display = windowManager.defaultDisplay
-        val metrics = DisplayMetrics().also(display::getRealMetrics)
-        var width = if (root.width > 0) root.width else metrics.widthPixels
-        var height = if (root.height > 0) root.height else metrics.heightPixels
-        val rotation = when (display.rotation) {
-            Surface.ROTATION_90 -> 1
-            Surface.ROTATION_180 -> 2
-            Surface.ROTATION_270 -> 3
-            else -> 0
-        }
-        var cutout = if (Build.VERSION.SDK_INT >= 28) root.rootWindowInsets?.displayCutout else null
-        unused.setEmpty()
-        if (Build.VERSION.SDK_INT >= 28 && cutout != null && game.insideSafeArea) {
-            unused.set(cutout.safeInsetLeft, cutout.safeInsetTop, cutout.safeInsetRight, cutout.safeInsetBottom)
-            width -= unused.left + unused.right
-            height -= unused.top + unused.bottom
-            cutout = null
-        }
+        val now = screen.read(root, game.insideSafeArea)
+        val unused = screen.unused
         root.setPadding(unused.left, unused.top, unused.right, unused.bottom)
-        val screen = "$width $height $rotation $cutout"
-        if (screen == sentScreen) return
-        sentScreen = screen
-
-        val message = Message(Protocol.DEVICE_INFO).i32(width).i32(height)
-            .f32((metrics.xdpi + metrics.ydpi) / 2).f32(display.supportedModes.maxOf { it.refreshRate }).u8(rotation)
-        if (Build.VERSION.SDK_INT >= 28 && cutout != null) {
-            message.i32(cutout.safeInsetLeft).i32(cutout.safeInsetTop).i32(cutout.safeInsetRight).i32(cutout.safeInsetBottom)
-            val rects = cutout.boundingRects
-            message.u8(rects.size)
-            for (r in rects) message.i32(r.left).i32(r.top).i32(r.right).i32(r.bottom)
-        } else {
-            message.i32(0).i32(0).i32(0).i32(0).u8(0)
-        }
-        val memory = ActivityManager.MemoryInfo().also(getSystemService(ActivityManager::class.java)::getMemoryInfo)
-        message.str(Build.MANUFACTURER).str(Build.MODEL)
-            .str("Android OS ${Build.VERSION.RELEASE} / API-${Build.VERSION.SDK_INT}")
-            .i32((memory.totalMem / (1024 * 1024)).toInt()).str("")
-            .str(VideoDecoder.hardware?.name ?: "").u8(if (VideoDecoder.hasLowLatency) 1 else 0).f32(VideoDecoder.maxFps(width, height))
-        info = message
-        client.sendDeviceInfo()
+        if (now == device) return
+        device = now
+        client.send(AppMessages.deviceInfo(now))
     }
-
-    // ---- input ----
 
     private fun sendTouch(view: View, event: MotionEvent) {
         val phase = when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // Deliver every sample at once instead of once per display refresh.
                 view.requestUnbufferedDispatch(event)
-                BEGAN
+                Touch.BEGAN
             }
-            MotionEvent.ACTION_POINTER_DOWN -> BEGAN
-            MotionEvent.ACTION_MOVE -> MOVED
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> ENDED
-            MotionEvent.ACTION_CANCEL -> CANCELED
+            MotionEvent.ACTION_POINTER_DOWN -> Touch.BEGAN
+            MotionEvent.ACTION_MOVE -> Touch.MOVED
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> Touch.ENDED
+            MotionEvent.ACTION_CANCEL -> Touch.CANCELED
             else -> return
         }
-        val all = phase == MOVED || phase == CANCELED
-        val indices = if (all) 0 until event.pointerCount else event.actionIndex..event.actionIndex
+        val all = phase == Touch.MOVED || phase == Touch.CANCELED
+        val changed = if (all) 0 until event.pointerCount else event.actionIndex..event.actionIndex
         // eventTime and System.nanoTime count from the same moment.
-        val message = Message(Protocol.TOUCH).i64(event.eventTime * 1000).u8(indices.count())
-        for (i in indices) {
-            message.u8(event.getPointerId(i)).u8(phase)
-                .f32(event.getX(i) / view.width).f32(event.getY(i) / view.height)
-                .f32(event.getPressure(i)).f32(event.getTouchMajor(i) / 2 / view.width)
-        }
-        client.send(message)
+        client.send(AppMessages.touches(event.eventTime * 1000, changed.map {
+            Touch(event.getPointerId(it), phase, event.getX(it) / view.width, event.getY(it) / view.height,
+                event.getPressure(it), event.getTouchMajor(it) / 2 / view.width)
+        }))
     }
 
-    // ---- editor messages (background threads) ----
+    // ---- what the editor sends (background threads) ----
 
     override fun disconnected() = runOnUiThread { showWaiting() }
 
@@ -368,7 +245,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     }
 
     override fun state(state: GameState) = runOnUiThread {
-        requestedOrientation = screenOrientation(state.orientations)
+        screen.allowOrientations(state.orientations)
         game = state
         updateScreen()
         val name = getString(R.string.connected, state.project)
@@ -383,18 +260,6 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
             state.viewHidden -> showStatus(name, getString(R.string.view_hidden))
             else -> showStatus(name, getString(R.string.starting))
         }
-    }
-
-    /** Bits: portrait, upside down, landscape left, landscape right. */
-    private fun screenOrientation(allowed: Int) = when (allowed) {
-        1 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        2 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
-        4 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        8 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-        1 or 2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-        4 or 8 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        1 or 4 or 8 -> ActivityInfo.SCREEN_ORIENTATION_USER
-        else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
     }
 
     override fun keyboard(field: GameField?) = runOnUiThread { if (field == null) keyboard.hide() else keyboard.show(field) }
@@ -415,10 +280,10 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
 
     // ---- decoder ----
 
-    override fun needKeyFrame() = client.sendVideo(Message(Protocol.VIDEO_NEED_KEY_FRAME))
+    override fun needKeyFrame() = client.sendVideo(AppMessages.needKeyFrame())
 
     override fun shown(frameId: Long, decodedUs: Long, shownUs: Long) {
-        client.sendVideo(Message(Protocol.VIDEO_SHOWN).i64(frameId).i64(decodedUs).i64(shownUs))
+        client.sendVideo(AppMessages.videoShown(frameId, decodedUs, shownUs))
         // The last picture may appear just after the game stopped.
         if (showingVideo || game.play == PlayState.EDITING) return
         showingVideo = true
@@ -431,11 +296,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
 
     override fun surfaceDestroyed(holder: SurfaceHolder) = decoder.clearSurface()
 
-    companion object {
-        private const val BEGAN = 1
-        private const val MOVED = 2
-        private const val ENDED = 3
-        private const val CANCELED = 4
-        private const val STALL_NOTICE_MS = 1000
+    private companion object {
+        const val STALL_NOTICE_MS = 1000
     }
 }

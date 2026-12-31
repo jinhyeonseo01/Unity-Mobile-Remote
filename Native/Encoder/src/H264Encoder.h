@@ -68,6 +68,9 @@ public:
     H264Encoder& operator=(const H264Encoder&) = delete;
 
     bool Start(const EncoderConfig& config);
+    // Accepts no more frames and wakes up WaitPacket at once. Safe while other threads use the encoder.
+    void Cancel();
+    // Also frees everything. No other thread may use the encoder any more.
     void Stop();
 
     // Returns -1 when every slot is in flight; the caller then skips the frame.

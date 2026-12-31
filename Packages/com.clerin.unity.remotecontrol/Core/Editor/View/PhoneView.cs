@@ -1,5 +1,5 @@
 using System;
-using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 
@@ -7,76 +7,116 @@ namespace Clerin.UnityRemote
 {
     /// <summary>
     /// While the game plays on a phone, makes the editor's view and quality level match it, and puts everything
-    /// back afterwards. What was changed is kept in SessionState, which survives a script reload during play.
+    /// back afterwards. Main thread only.
     /// </summary>
+    [NoAutoStaticsCleanup]
     static class PhoneView
     {
-        const string k_Prefix = "Clerin.UnityRemote.View.";
-        const string k_Changed = k_Prefix + "Changed";
-        const string k_ViewType = k_Prefix + "ViewType";
-        const string k_Language = k_Prefix + "Language";
-        const string k_Network = k_Prefix + "Network";
-        const string k_Device = k_Prefix + "Device";
-        const string k_GameViewSize = k_Prefix + "GameViewSize";
-        const string k_Quality = k_Prefix + "Quality";
+        const string k_Key = "Clerin.UnityRemote.Before";
         const double k_CheckSeconds = 0.5;
 
-        static bool s_Simulator;
-        static string s_SimulatorError;
-        static DeviceInfo s_Applied;
-        static PhoneEnvironment s_AppliedEnvironment;
-        static RemoteOrientations s_GameOrientations;
-        static bool s_HasGameOrientations;
-        static double s_NextCheck;
-
-        /// <summary>True while the Simulator plays the part of the phone.</summary>
-        public static bool UsesSimulator => s_Simulator;
-        public static string SimulatorError => s_SimulatorError;
-
-        public static void Apply(DeviceInfo info)
+        /// <summary>
+        /// The user's own choices that were replaced; what was not touched keeps its default here. Kept in
+        /// SessionState, which survives a script reload during play.
+        /// </summary>
+        [Serializable]
+        sealed class Before
         {
-            if (!SessionState.GetBool(k_Changed, false))
-            {
-                SessionState.SetBool(k_Changed, true);
-                ApplyQuality();
-            }
-            switch (RemoteSettings.View)
-            {
-                case RemoteView.DeviceSimulator when s_SimulatorError == null && ShowSimulator(info):
-                    break;
-                case RemoteView.DoNotChange:
-                    s_Simulator = false;
-                    break;
-                default:
-                    s_Simulator = false;
-                    ShowGameView(info);
-                    break;
-            }
-            s_Applied = info;
+            public int View = -1, GameViewSize = -1, Quality = -1, Language = -1, Network;
+            public string Device = "";
+
+            public static Before Load() => JsonUtility.FromJson<Before>(SessionState.GetString(k_Key, ""));
+            public void Save() => SessionState.SetString(k_Key, JsonUtility.ToJson(this));
         }
 
-        static bool ShowSimulator(DeviceInfo info)
+        /// <summary>Null while nothing is changed.</summary>
+        static Before s_Before = Before.Load();
+        /// <summary>True while the Simulator plays the part of the phone.</summary>
+        static bool s_Simulator;
+        static string s_SimulatorError;
+        static DeviceInfo s_Device;
+        static RemoteView s_View;
+        static PhoneEnvironment s_Environment;
+        static RemoteOrientations? s_GameOrientations;
+        static double s_NextCheck;
+
+        /// <summary>Why the Device Simulator cannot be used, or null.</summary>
+        public static string SimulatorError => s_SimulatorError;
+
+        /// <summary>Call regularly while the game plays. Without a phone, pass nulls: the view stays as it is.</summary>
+        public static void Update(DeviceInfo device, PhoneEnvironment environment)
+        {
+            if (device != null && (device != s_Device || RemoteSettings.View != s_View))
+                Apply(device);
+            if (!s_Simulator || EditorApplication.timeSinceStartup < s_NextCheck)
+                return;
+            s_NextCheck = EditorApplication.timeSinceStartup + k_CheckSeconds;
+            // Someone may have switched to the Game view by hand; that is their choice.
+            if (PlayModeWindow.GetViewType() != PlayModeWindow.PlayModeViewTypes.SimulatorView)
+            {
+                s_Simulator = false;
+                return;
+            }
+            try
+            {
+                SimulatorView.KeepPhone();
+                if (environment != null && environment != s_Environment)
+                    ApplyEnvironment(environment);
+            }
+            catch (Exception e)
+            {
+                GiveUpSimulator(e);
+            }
+        }
+
+        static void Apply(DeviceInfo device)
+        {
+            if (s_Before == null)
+            {
+                s_Before = new Before();
+                ApplyQuality();
+            }
+            s_View = RemoteSettings.View;
+            if (s_View == RemoteView.DeviceSimulator && s_SimulatorError == null)
+                ShowSimulator(device);
+            else
+                s_Simulator = false;
+            if (!s_Simulator && s_View != RemoteView.DoNotChange)
+                ShowGameView(device);
+            s_Device = device;
+            s_Before.Save();
+        }
+
+        static void ShowSimulator(DeviceInfo device)
         {
             try
             {
                 Show(PlayModeWindow.PlayModeViewTypes.SimulatorView);
-                if (!s_Simulator || !SameScreen(s_Applied, info))
+                if (!s_Simulator || !SameScreen(s_Device, device))
                 {
-                    var previous = SimulatorView.SelectPhone(info);
-                    if (SessionState.GetString(k_Device, null) == null)
-                        SessionState.SetString(k_Device, previous);
+                    var previous = SimulatorView.SelectPhone(device);
+                    if (s_Before.Device == "")
+                        s_Before.Device = previous;
                 }
-                SimulatorView.Rotate(info.Rotation);
+                SimulatorView.Rotate(device.Rotation);
                 s_Simulator = true;
-                return true;
             }
             catch (Exception e)
             {
-                // Not a reason to lose the picture; the Game view needs no internals.
-                s_SimulatorError = (e.InnerException ?? e).Message;
-                Debug.LogWarning("Unity Remote cannot control this version's Device Simulator and uses the Game view. " + s_SimulatorError);
-                return false;
+                GiveUpSimulator(e);
             }
+        }
+
+        /// <summary>
+        /// This Unity version's Simulator works differently. No reason to lose the picture: the Game view needs no
+        /// internals, and the next update changes to it.
+        /// </summary>
+        static void GiveUpSimulator(Exception e)
+        {
+            s_SimulatorError = (e.InnerException ?? e).Message;
+            s_Simulator = false;
+            s_Device = null;
+            Debug.LogWarning("Unity Remote cannot control this version's Device Simulator and uses the Game view. " + s_SimulatorError);
         }
 
         static void Show(PlayModeWindow.PlayModeViewTypes type)
@@ -84,8 +124,8 @@ namespace Clerin.UnityRemote
             var current = PlayModeWindow.GetViewType();
             if (current == type)
                 return;
-            if (SessionState.GetInt(k_ViewType, -1) < 0)
-                SessionState.SetInt(k_ViewType, (int)current);
+            if (s_Before.View < 0)
+                s_Before.View = (int)current;
             PlayModeWindow.SetViewType(type);
         }
 
@@ -93,109 +133,61 @@ namespace Clerin.UnityRemote
             a != null && a.Model == b.Model && ScreenGeometry.PortraitSize(a) == ScreenGeometry.PortraitSize(b) &&
             a.Cutouts.Length == b.Cutouts.Length;
 
-        static void ShowGameView(DeviceInfo info)
+        static void ShowGameView(DeviceInfo device)
         {
             Show(PlayModeWindow.PlayModeViewTypes.GameView);
-            if (SessionState.GetInt(k_GameViewSize, -1) < 0)
-                SessionState.SetInt(k_GameViewSize, GameViewSize ?? -1);
-            PlayModeWindow.SetCustomRenderingResolution((uint)info.Width, (uint)info.Height, "Unity Remote");
-        }
-
-        /// <summary>The selected entry of the Game view's resolution menu, or null if Unity no longer has it.</summary>
-        static int? GameViewSize
-        {
-            get => SizeProperty(out var view) is { } p ? (int)p.GetValue(view) : null;
-            set
-            {
-                if (value is { } index && SizeProperty(out var view) is { } p)
-                    p.SetValue(view, index);
-            }
-        }
-
-        static PropertyInfo SizeProperty(out EditorWindow view)
-        {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            var type = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
-            var windows = type == null ? Array.Empty<UnityEngine.Object>() : Resources.FindObjectsOfTypeAll(type);
-            view = windows.Length == 0 ? null : (EditorWindow)windows[0];
-            return view == null ? null : type.GetProperty("selectedSizeIndex", flags);
-        }
-
-        // ---- quality ----
-
-        /// <summary>
-        /// Position of the quality level Android builds start with among the levels the current build target may use.
-        /// Negative when the project excludes that level from the target.
-        /// </summary>
-        public static int AndroidQuality
-        {
-            get
-            {
-                const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-                var target = BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget).ToString();
-                var android = typeof(QualitySettings).GetMethod("GetDefaultQualityForPlatform", flags)?.Invoke(null, new object[] { "Android" });
-                var levels = typeof(QualitySettings).GetMethod("GetActiveQualityLevelsForPlatform", flags, null, new[] { typeof(string) }, null)
-                    ?.Invoke(null, new object[] { target });
-                return android is int level && levels is int[] active ? Array.IndexOf(active, level) : -1;
-            }
+            if (s_Before.GameViewSize < 0)
+                s_Before.GameViewSize = EditorInternals.SelectedSize;
+            PlayModeWindow.SetCustomRenderingResolution((uint)device.Width, (uint)device.Height, "Unity Remote");
         }
 
         static void ApplyQuality()
         {
-            var level = RemoteSettings.MatchQuality ? AndroidQuality : -1;
+            var level = RemoteSettings.MatchQuality ? EditorInternals.AndroidQuality : -1;
             if (level < 0 || level == QualitySettings.GetQualityLevel())
                 return;
-            SessionState.SetInt(k_Quality, QualitySettings.GetQualityLevel());
+            s_Before.Quality = QualitySettings.GetQualityLevel();
             QualitySettings.SetQualityLevel(level, true);
-        }
-
-        // ---- while playing ----
-
-        public static void Update(PhoneEnvironment environment)
-        {
-            if (!s_Simulator || EditorApplication.timeSinceStartup < s_NextCheck)
-                return;
-            s_NextCheck = EditorApplication.timeSinceStartup + k_CheckSeconds;
-            // Someone may have switched to the Game view by hand; that is their choice.
-            if (PlayModeWindow.GetViewType() != PlayModeWindow.PlayModeViewTypes.SimulatorView)
-                s_Simulator = false;
-            else
-            {
-                SimulatorView.KeepPhone();
-                if (environment != null && environment != s_AppliedEnvironment)
-                    ApplyEnvironment(environment);
-            }
         }
 
         static void ApplyEnvironment(PhoneEnvironment environment)
         {
-            s_AppliedEnvironment = environment;
-            var before = SimulatorView.SetApplication(environment.Language, environment.Network);
-            if (SessionState.GetInt(k_Language, -1) >= 0)
+            s_Environment = environment;
+            var (language, network) = SimulatorView.SetApplication(environment.Language, environment.Network);
+            if (s_Before.Language >= 0)
                 return;
-            SessionState.SetInt(k_Language, (int)before.language);
-            SessionState.SetInt(k_Network, (int)before.network);
+            s_Before.Language = (int)language;
+            s_Before.Network = (int)network;
+            s_Before.Save();
         }
+
+        // ---- orientation ----
 
         /// <summary>Call when a frame was rendered; Screen is only reliable inside the player loop.</summary>
         public static void FrameRendered()
         {
             if (!s_Simulator)
                 return;
-            s_HasGameOrientations = true;
-            s_GameOrientations = SimulatorView.AutoRotation
-                ? Combine(Screen.autorotateToPortrait, Screen.autorotateToPortraitUpsideDown, Screen.autorotateToLandscapeLeft, Screen.autorotateToLandscapeRight)
-                : Screen.orientation switch
-                {
-                    ScreenOrientation.PortraitUpsideDown => RemoteOrientations.PortraitUpsideDown,
-                    ScreenOrientation.LandscapeLeft => RemoteOrientations.LandscapeLeft,
-                    ScreenOrientation.LandscapeRight => RemoteOrientations.LandscapeRight,
-                    _ => RemoteOrientations.Portrait,
-                };
+            try
+            {
+                s_GameOrientations = SimulatorView.AutoRotation
+                    ? Combine(Screen.autorotateToPortrait, Screen.autorotateToPortraitUpsideDown, Screen.autorotateToLandscapeLeft, Screen.autorotateToLandscapeRight)
+                    : Screen.orientation switch
+                    {
+                        ScreenOrientation.PortraitUpsideDown => RemoteOrientations.PortraitUpsideDown,
+                        ScreenOrientation.LandscapeLeft => RemoteOrientations.LandscapeLeft,
+                        ScreenOrientation.LandscapeRight => RemoteOrientations.LandscapeRight,
+                        _ => RemoteOrientations.Portrait,
+                    };
+            }
+            catch (Exception e)
+            {
+                GiveUpSimulator(e);
+            }
         }
 
         /// <summary>The orientations the running game allows, or the player settings when nobody simulates them.</summary>
-        public static RemoteOrientations Orientations => s_Simulator && s_HasGameOrientations ? s_GameOrientations : FromPlayerSettings();
+        public static RemoteOrientations Orientations => s_Simulator && s_GameOrientations is { } orientations ? orientations : FromPlayerSettings();
 
         static RemoteOrientations FromPlayerSettings() => PlayerSettings.defaultInterfaceOrientation switch
         {
@@ -217,45 +209,35 @@ namespace Clerin.UnityRemote
         public static void Restore()
         {
             s_Simulator = false;
-            s_Applied = null;
-            s_AppliedEnvironment = null;
-            s_HasGameOrientations = false;
-            if (!SessionState.GetBool(k_Changed, false))
+            s_Device = null;
+            s_Environment = null;
+            s_GameOrientations = null;
+            var before = s_Before;
+            if (before == null)
                 return;
-            var device = SessionState.GetString(k_Device, null);
-            if (device != null)
+            // Forgotten first: an exception must not repeat after every Play.
+            s_Before = null;
+            SessionState.EraseString(k_Key);
+            if (before.Quality >= 0)
+                QualitySettings.SetQualityLevel(before.Quality, true);
+            try
             {
-                try
-                {
-                    var language = SessionState.GetInt(k_Language, -1);
-                    if (language >= 0)
-                        SimulatorView.SetApplication((SystemLanguage)language, (NetworkReachability)SessionState.GetInt(k_Network, 0));
-                    SimulatorView.SelectOther(device);
-                }
-                catch (Exception e)
-                {
-                    s_SimulatorError = (e.InnerException ?? e).Message;
-                }
+                if (before.Language >= 0 && SimulatorView.IsOpen)
+                    SimulatorView.SetApplication((SystemLanguage)before.Language, (NetworkReachability)before.Network);
+                if (before.Device != "")
+                    SimulatorView.SelectOther(before.Device);
             }
-            var size = SessionState.GetInt(k_GameViewSize, -1);
-            if (size >= 0)
-                GameViewSize = size;
-            var type = SessionState.GetInt(k_ViewType, -1);
-            if (type >= 0 && type != (int)PlayModeWindow.GetViewType())
-                PlayModeWindow.SetViewType((PlayModeWindow.PlayModeViewTypes)type);
-            // Only one of the two kinds of view exists at a time.
-            if (size >= 0)
-                GameViewSize = size;
-            var quality = SessionState.GetInt(k_Quality, -1);
-            if (quality >= 0)
-                QualitySettings.SetQualityLevel(quality, true);
-            SessionState.EraseBool(k_Changed);
-            SessionState.EraseInt(k_ViewType);
-            SessionState.EraseInt(k_Language);
-            SessionState.EraseInt(k_Network);
-            SessionState.EraseString(k_Device);
-            SessionState.EraseInt(k_GameViewSize);
-            SessionState.EraseInt(k_Quality);
+            catch (Exception e)
+            {
+                GiveUpSimulator(e);
+            }
+            // Changing the kind of view replaces the Game view, so set the size on the one before and the one after.
+            EditorInternals.SelectedSize = before.GameViewSize;
+            if (before.View >= 0 && before.View != (int)PlayModeWindow.GetViewType())
+            {
+                PlayModeWindow.SetViewType((PlayModeWindow.PlayModeViewTypes)before.View);
+                EditorInternals.SelectedSize = before.GameViewSize;
+            }
         }
     }
 }

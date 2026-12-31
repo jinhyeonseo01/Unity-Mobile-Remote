@@ -85,6 +85,7 @@ void DestroyAll() {
         std::lock_guard lock(g_mutex);
         sessions.swap(g_sessions);
     }
+    for (auto& [id, session] : sessions) session->encoder.Cancel();
 }
 
 void UNITY_INTERFACE_API OnGraphicsEvent(UnityGfxDeviceEventType type) {
@@ -141,13 +142,18 @@ int UNITY_INTERFACE_EXPORT RemoteEncoder_Create(int width, int height, int fps, 
     return id;
 }
 
+// A thread that waits for a packet keeps the session alive until it returns, so wake it up instead of letting
+// its time run out: the encoder and its graphics memory are gone sooner, and the caller waits less.
 void UNITY_INTERFACE_EXPORT RemoteEncoder_Destroy(int id) {
-    std::shared_ptr<Session> session;  // released after the lock: stopping joins the encoder threads
-    std::lock_guard lock(g_mutex);
-    auto it = g_sessions.find(id);
-    if (it == g_sessions.end()) return;
-    session = std::move(it->second);
-    g_sessions.erase(it);
+    std::shared_ptr<Session> session;
+    {
+        std::lock_guard lock(g_mutex);
+        auto it = g_sessions.find(id);
+        if (it == g_sessions.end()) return;
+        session = std::move(it->second);
+        g_sessions.erase(it);
+    }
+    session->encoder.Cancel();
 }
 
 UNITY_INTERFACE_EXPORT void* RemoteEncoder_GetRenderEvent() { return reinterpret_cast<void*>(OnRenderEvent); }

@@ -4,12 +4,12 @@ namespace Clerin.UnityRemote
 {
     /// <summary>
     /// Never lets frames queue up between the editor and the phone: a new frame is captured only while
-    /// fewer than <see cref="MaxInFlight"/> are unconfirmed. Also lowers the bitrate when delivery slows down.
+    /// fewer than <see cref="k_MaxInFlight"/> are unconfirmed. Also lowers the bitrate when delivery slows down.
     /// Thread safe.
     /// </summary>
     sealed class FlowControl
     {
-        public const int MaxInFlight = 2;
+        const int k_MaxInFlight = 2;
         const int k_MinBitrate = 3_000_000;
         const int k_SlowFramesToDrop = 3;
         const int k_FastFramesToRaise = 48;
@@ -31,6 +31,7 @@ namespace Clerin.UnityRemote
 
         public int Bitrate { get; private set; }
 
+        /// <summary>Frames on their way that the phone has not confirmed.</summary>
         public int InFlight
         {
             get
@@ -44,7 +45,7 @@ namespace Clerin.UnityRemote
         {
             lock (m_InFlight)
             {
-                if (m_InFlight.Count < MaxInFlight)
+                if (m_InFlight.Count < k_MaxInFlight)
                     return true;
                 // The encoder may drop a frame it could not take; such a frame is never confirmed.
                 ulong lost = 0;

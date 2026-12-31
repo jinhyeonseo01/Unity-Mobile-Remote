@@ -27,7 +27,7 @@ namespace Clerin.UnityRemote
     /// <summary>Talks to the adb server over its local socket, so no process is started per command.</summary>
     static class AdbClient
     {
-        const int ServerPort = 5037;
+        const int k_ServerPort = 5037;
 
         public static string FindExecutable()
         {
@@ -90,7 +90,7 @@ namespace Clerin.UnityRemote
             return exited && process.ExitCode == 0;
         }
 
-        static TcpClient Connect() => new TcpClient("127.0.0.1", ServerPort) { NoDelay = true };
+        static TcpClient Connect() => new TcpClient("127.0.0.1", k_ServerPort) { NoDelay = true };
 
         public static TcpClient OpenDeviceTracker()
         {

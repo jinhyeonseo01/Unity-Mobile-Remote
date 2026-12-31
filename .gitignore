@@ -54,7 +54,6 @@ ExportedObj/
 
 # Build artifacts
 *.apk
-!/Packages/com.clerin.unity.remotecontrol/Companion~/UnityRemote.apk
 *.aab
 *.unitypackage
 *.app

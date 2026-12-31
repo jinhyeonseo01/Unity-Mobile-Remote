@@ -18,9 +18,13 @@ namespace Clerin.UnityRemote.Tests
 
         static string Hex(ArraySegment<byte> data) => BitConverter.ToString(data.Array, data.Offset, data.Count).Replace("-", "").ToLowerInvariant();
 
+        static string Payload(ArraySegment<byte> message) => Hex(message.Slice(Wire.HeaderSize));
+
         // The same byte strings are checked by the app's ProtocolTest.kt.
         const string k_Hello = "434d5254 0100 0100 01 efcdab8967452301 0500 302e322e30";
         const string k_Touch = "0807060504030201 01 03 02 0000803e 0000403f 0000003f 0ad7233c";
+        const string k_Sensor = "04 0807060504030201 0000803e 0000403f 0000003f 0000803f";
+        const string k_DeviceInfo = "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043";
 
         [Test]
         public void HelloBytesMatchTheApp()
@@ -36,7 +40,7 @@ namespace Clerin.UnityRemote.Tests
         public void TouchBytesMatchTheApp()
         {
             var touches = new List<RemoteTouch>();
-            TouchQueue.Read(new WireReader(Hex(k_Touch)), touches);
+            RemoteTouch.Read(new WireReader(Hex(k_Touch)), touches);
             Assert.AreEqual(1, touches.Count);
             Assert.AreEqual(0x0102030405060708, touches[0].PhoneTimeUs);
             Assert.AreEqual(3, touches[0].PointerId);
@@ -75,13 +79,37 @@ namespace Clerin.UnityRemote.Tests
         [Test]
         public void StateAndKeyboardBytesMatchTheApp()
         {
-            var state = new WireWriter().Begin(MessageType.State).U8((byte)RemotePlayState.Playing)
-                .U8((byte)(RemoteOrientations.Portrait | RemoteOrientations.LandscapeLeft)).U8((byte)RemoteStateFlags.ViewHidden)
-                .Str("Demo").Str(null).End();
-            Assert.AreEqual("010502040044656d6f0000", Hex(state.Slice(Wire.HeaderSize)));
-            var keyboard = new WireWriter().Begin(MessageType.Keyboard).U8(1).U32(7).U32(3).U8((byte)TouchScreenKeyboardType.NumberPad).U8(1)
-                .I32(20).Str("한a", Wire.MaxText).Str("Name").End();
-            Assert.AreEqual("0107000000030000000401140000000400ed959c6104004e616d65", Hex(keyboard.Slice(Wire.HeaderSize)));
+            var state = new WireWriter().State(new GameState(RemotePlayState.Playing,
+                RemoteOrientations.Portrait | RemoteOrientations.LandscapeLeft, RemoteStateFlags.ViewHidden, "Demo", null));
+            Assert.AreEqual("010502040044656d6f0000", Payload(state));
+            var field = new KeyboardField
+            {
+                Id = 7, Revision = 3, Type = TouchScreenKeyboardType.NumberPad, Multiline = true, Limit = 20, Text = "한a", Placeholder = "Name",
+            };
+            Assert.AreEqual("0107000000030000000401140000000400ed959c6104004e616d65", Payload(new WireWriter().ShowKeyboard(field)));
+            Assert.AreEqual("0007000000", Payload(new WireWriter().HideKeyboard(7)));
+        }
+
+        [Test]
+        public void OtherMessagesMatchTheApp()
+        {
+            Assert.AreEqual("434d525401000100010500302e322e30040044656d6f", Payload(new WireWriter().HelloAck(HelloResult.AppOutdated, "0.2.0", "Demo")));
+            Assert.AreEqual("0807060504030201fa000000", Payload(new WireWriter().Ping(0x0102030405060708, 250)));
+            Assert.AreEqual("81000000", Payload(new WireWriter().SensorRequest(0x81)));
+            Assert.AreEqual("380400002409000000", Payload(new WireWriter().VideoConfig(new Vector2Int(1080, 2340))));
+            var sample = SensorSample.Read(new WireReader(Hex(k_Sensor)));
+            Assert.AreEqual((RemoteSensor.Attitude, 0x0102030405060708, new Vector4(0.25f, 0.75f, 0.5f, 1)), (sample.Sensor, sample.PhoneTimeUs, sample.Value));
+        }
+
+        [Test]
+        public void DeviceInfoBytesMatchTheApp()
+        {
+            var info = DeviceInfo.Read(new WireReader(Hex(k_DeviceInfo)));
+            Assert.AreEqual((3120, 1440, 500f, 120f, 1), (info.Width, info.Height, info.Dpi, info.RefreshRate, info.Rotation));
+            Assert.AreEqual((139, 1, 2, 3), (info.InsetLeft, info.InsetTop, info.InsetRight, info.InsetBottom));
+            Assert.AreEqual(new[] { new RectInt(0, 680, 139, 80) }, info.Cutouts);
+            Assert.AreEqual(("Maker", "Phone", "Android OS 17 / API-37", 11264), (info.Manufacturer, info.Model, info.Os, info.MemoryMb));
+            Assert.AreEqual(("dec", true, 240f), (info.Decoder, info.LowLatencyDecoder, info.DecoderFps));
         }
 
         [Test]
@@ -94,7 +122,7 @@ namespace Clerin.UnityRemote.Tests
         [Test]
         public void HeaderCarriesTypeAndLengthIncludingTrailingBytes()
         {
-            var message = new WireWriter(4).Begin(MessageType.VideoFrame).U64(1).I64(2).U8(1).End(1000);
+            var message = new WireWriter(4).VideoFrame(1, 2, true, 1000);
             Assert.AreEqual("3300 f9030000 0100000000000000 0200000000000000 01".Replace(" ", ""), Hex(message));
         }
 
@@ -103,7 +131,7 @@ namespace Clerin.UnityRemote.Tests
         {
             Assert.Throws<ProtocolException>(() => HelloMessage.Read(new WireReader(Hex(k_Hello).AsSpan(0, 12))));
             Assert.Throws<ProtocolException>(() => HelloMessage.Read(new WireReader(System.Text.Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: x"))));
-            Assert.Throws<ProtocolException>(() => TouchQueue.Read(new WireReader(Hex(k_Touch).AsSpan(0, 20)), new List<RemoteTouch>()));
+            Assert.Throws<ProtocolException>(() => RemoteTouch.Read(new WireReader(Hex(k_Touch).AsSpan(0, 20)), new List<RemoteTouch>()));
         }
 
         [TestCase(1, 1, 1, 1, ExpectedResult = HelloResult.Ok)]

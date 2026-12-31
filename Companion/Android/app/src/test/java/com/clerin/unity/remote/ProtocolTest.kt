@@ -19,30 +19,53 @@ class ProtocolTest {
     @Test
     fun helloBytesMatchTheEditor() = assertArrayEquals(
         hex("434d5254 0100 0100 01 efcdab8967452301 0500 302e322e30"),
-        payload(Protocol.hello(Protocol.ROLE_VIDEO, 0x0123456789abcdef, "0.2.0")),
+        payload(AppMessages.hello(Protocol.ROLE_VIDEO, 0x0123456789abcdef, "0.2.0")),
     )
 
     @Test
     fun touchBytesMatchTheEditor() = assertArrayEquals(
         hex("0807060504030201 01 03 02 0000803e 0000403f 0000003f 0ad7233c"),
-        payload(Message(Protocol.TOUCH).i64(0x0102030405060708).u8(1).u8(3).u8(2).f32(0.25f).f32(0.75f).f32(0.5f).f32(0.01f)),
+        payload(AppMessages.touches(0x0102030405060708, listOf(Touch(3, Touch.MOVED, 0.25f, 0.75f, 0.5f, 0.01f)))),
     )
 
     @Test
     fun textBytesMatchTheEditor() = assertArrayEquals(
         hex("070000000300000001020000000400ed959c61"),
-        payload(Message(Protocol.TEXT).i32(7).i32(3).u8(1).i32(2).str("한a")),
+        payload(AppMessages.text(7, 3, 1, 2, "한a")),
     )
 
     @Test
     fun environmentBytesMatchTheEditor() =
-        assertArrayEquals(hex("05006b6f2d4b5202010000f042"), payload(PhoneSettings.message("ko-KR", 2, true, 120f)))
+        assertArrayEquals(hex("05006b6f2d4b5202010000f042"), payload(AppMessages.environment("ko-KR", 2, true, 120f)))
+
+    @Test
+    fun deviceInfoBytesMatchTheEditor() {
+        val info = DeviceInfo(
+            width = 3120, height = 1440, dpi = 500f, refreshRate = 120f, rotation = 1,
+            insets = Edges(139, 1, 2, 3), cutouts = listOf(Edges(0, 680, 139, 760)),
+            manufacturer = "Maker", model = "Phone", os = "Android OS 17 / API-37", memoryMb = 11264,
+            decoder = "dec", lowLatency = true, decoderFps = 240f,
+        )
+        assertArrayEquals(
+            hex(
+                "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 " +
+                    "0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043"
+            ),
+            payload(AppMessages.deviceInfo(info)),
+        )
+    }
+
+    @Test
+    fun sensorBytesMatchTheEditor() = assertArrayEquals(
+        hex("04 0807060504030201 0000803e 0000403f 0000003f 0000803f"),
+        payload(AppMessages.sensor(4, 0x0102030405060708, 0.25f, 0.75f, 0.5f, 1f)),
+    )
 
     private fun body(text: String) = ByteBuffer.wrap(hex(text)).order(ByteOrder.LITTLE_ENDIAN)
 
     @Test
     fun stateBytesMatchTheEditor() {
-        val state = RemoteClient.readState(body("010502040044656d6f0000"))
+        val state = EditorMessages.state(body("010502040044656d6f0000"))
         assertEquals(PlayState.PLAYING, state.play)
         assertEquals(5, state.orientations)
         assertTrue(state.viewHidden && !state.insideSafeArea)
@@ -52,12 +75,12 @@ class ProtocolTest {
 
     @Test
     fun keyboardBytesMatchTheEditor() {
-        val field = RemoteClient.readField(body("0107000000030000000401140000000400ed959c6104004e616d65"))!!
+        val field = EditorMessages.keyboard(body("0107000000030000000401140000000400ed959c6104004e616d65"))!!
         assertEquals(listOf(7, 3, 4, 20), listOf(field.id, field.revision, field.type, field.limit))
         assertTrue(field.multiline && !field.secure)
         assertEquals("한a", field.text)
         assertEquals("Name", field.placeholder)
-        assertNull(RemoteClient.readField(body("00 07000000")))
+        assertNull(EditorMessages.keyboard(body("00 07000000")))
     }
 
     @Test

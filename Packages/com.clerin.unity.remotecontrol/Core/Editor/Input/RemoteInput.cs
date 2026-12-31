@@ -10,12 +10,14 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace Clerin.UnityRemote
 {
     /// <summary>
-    /// The phone's touchscreen and sensors as Input System devices. They exist only while the game plays
-    /// with a phone connected.
+    /// The phone's touchscreen, sensors and back button as Input System devices. They exist only while the game
+    /// plays with a phone connected.
     /// </summary>
     sealed class RemoteInput : IDisposable
     {
         const string k_Usage = "Remote";
+        const int k_SensorCount = (int)RemoteSensor.Proximity + 1;
+        const int k_MaxWaitingSamples = 256;
 
         volatile ClockSync m_Clock;
         readonly TouchQueue m_Touches = new TouchQueue();
@@ -23,7 +25,7 @@ namespace Clerin.UnityRemote
         readonly List<RemoteTouch> m_Frame = new List<RemoteTouch>();
         readonly Dictionary<byte, (int id, Vector2 start)> m_Active = new Dictionary<byte, (int, Vector2)>();
         readonly ConcurrentQueue<RemoteKey> m_Keys = new ConcurrentQueue<RemoteKey>();
-        readonly InputDevice[] m_SensorDevices = new InputDevice[8];
+        readonly InputDevice[] m_SensorDevices = new InputDevice[k_SensorCount];
 
         readonly InputSettings m_UserSettings;
         readonly InputSettings m_SessionSettings;
@@ -37,9 +39,10 @@ namespace Clerin.UnityRemote
         Vector2 m_ScreenSize;
         double m_LastEventTime;
 
-        public RemoteInput(ClockSync clock)
+        public RemoteInput(ClockSync clock, bool sensors)
         {
             m_Clock = clock;
+            HasSensors = sensors;
             m_ScreenSize = new Vector2(Screen.width, Screen.height);
 
             // While you hold the phone the Game view has no focus, and the Input System would send touches to
@@ -56,7 +59,7 @@ namespace Clerin.UnityRemote
             Application.runInBackground = true;
 
             m_Touchscreen = Add<Touchscreen>();
-            if (RemoteSettings.Sensors)
+            if (sensors)
             {
                 m_SensorDevices[(int)RemoteSensor.Accelerometer] = Add<Accelerometer>();
                 m_SensorDevices[(int)RemoteSensor.Gyroscope] = Add<Gyroscope>();
@@ -88,7 +91,7 @@ namespace Clerin.UnityRemote
             return device;
         }
 
-        public bool HasSensors => m_SensorDevices[0] != null;
+        public bool HasSensors { get; }
 
         /// <summary>Bit per <see cref="RemoteSensor"/> the game has enabled.</summary>
         public uint EnabledSensors
@@ -103,10 +106,10 @@ namespace Clerin.UnityRemote
             }
         }
 
-        /// <summary>Call from any thread when the connection ended or a new one took its place.</summary>
+        /// <summary>Call from any thread when the connection ended (null) or a new one took its place.</summary>
         public void ConnectionChanged(ClockSync clock)
         {
-            m_Clock = clock;
+            m_Clock = clock ?? m_Clock;
             m_Touches.CancelAll();
         }
 
@@ -122,7 +125,7 @@ namespace Clerin.UnityRemote
 
         public void Enqueue(in SensorSample sample)
         {
-            if ((int)sample.Sensor < m_SensorDevices.Length && m_Sensors.Count < 256)
+            if ((int)sample.Sensor < m_SensorDevices.Length && m_Sensors.Count < k_MaxWaitingSamples)
                 m_Sensors.Enqueue(sample);
         }
 
@@ -154,7 +157,7 @@ namespace Clerin.UnityRemote
             if (m_LastFrame != Time.frameCount)
             {
                 m_LastFrame = Time.frameCount;
-                m_Touches.TakeFrame(m_Frame, ClockSync.NowUs());
+                m_Touches.TakeFrame(m_Frame, EditorClock.NowUs());
                 if (m_Frame.Count > 0)
                     m_LastTouchFrame = m_LastFrame;
                 foreach (var touch in m_Frame)
@@ -189,7 +192,7 @@ namespace Clerin.UnityRemote
             var clock = m_Clock;
             if (!clock.IsReady)
                 return now;
-            var age = (ClockSync.NowUs() - clock.PhoneToLocal(phoneTimeUs)) / 1e6;
+            var age = (EditorClock.NowUs() - clock.PhoneToLocal(phoneTimeUs)) / 1e6;
             var time = now - Math.Clamp(age, 0, 0.25);
             return m_LastEventTime = Math.Min(now, Math.Max(time, m_LastEventTime));
         }
@@ -202,8 +205,7 @@ namespace Clerin.UnityRemote
             else if (!m_Active.ContainsKey(touch.PointerId))
                 return;
             var (id, start) = m_Active[touch.PointerId];
-            var ends = touch.Phase is RemoteTouchPhase.Ended or RemoteTouchPhase.Canceled;
-            if (ends)
+            if (touch.Ends)
                 m_Active.Remove(touch.PointerId);
             InputSystem.QueueStateEvent(m_Touchscreen, new TouchState
             {
@@ -217,7 +219,7 @@ namespace Clerin.UnityRemote
                 },
                 position = position,
                 startPosition = start,
-                pressure = ends ? 0 : touch.Pressure,
+                pressure = touch.Ends ? 0 : touch.Pressure,
                 radius = Vector2.one * (touch.Radius * m_ScreenSize.x),
             }, EventTime(touch.PhoneTimeUs));
         }

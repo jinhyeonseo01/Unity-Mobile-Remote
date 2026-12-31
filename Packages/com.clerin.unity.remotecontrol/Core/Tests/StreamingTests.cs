@@ -216,7 +216,11 @@ namespace Clerin.UnityRemote.Tests
             for (var i = 0; i < 61; i++)
             {
                 long t = i * 16_667;
-                stats.Add(t, t + 3000, t + 5000, t + 11_000, t + 20_000);
+                var id = (ulong)i + 1;
+                stats.Captured(id, t);
+                Assert.AreEqual(t, stats.Encoded(id, t + 3000));
+                Assert.AreEqual(2000, stats.Received(id, t + 5000));
+                stats.Shown(id, t + 11_000, t + 20_000);
             }
             var report = stats.Report();
             Assert.AreEqual(3, report.Encode, 0.01);
@@ -225,6 +229,18 @@ namespace Clerin.UnityRemote.Tests
             Assert.AreEqual(9, report.Display, 0.01);
             Assert.AreEqual(20, report.Total, 0.01);
             Assert.AreEqual(60, report.Fps, 0.1);
+        }
+
+        [Test]
+        public void FramesOfAnEarlierVideoDoNotCount()
+        {
+            var stats = new LatencyStats();
+            stats.Captured(1, 1000);
+            stats.Encoded(1, 2000);
+            stats.Clear();
+            Assert.IsNull(stats.Received(1, 3000));
+            stats.Shown(1, 4000, 5000);
+            Assert.AreEqual(0, stats.Report().Frames);
         }
     }
 }

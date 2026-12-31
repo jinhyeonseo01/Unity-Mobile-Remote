@@ -11,7 +11,7 @@
 ```
  휴대폰 앱                                      Unity 에디터
 ┌───────────────────┐   소켓 1: 제어 + 입력   ┌─────────────────────────────┐
-│ 터치·센서·키보드   │ ──────────────────────▶ │ RemoteHost ─▶ RemoteInput   │
+│ 터치·센서·키보드   │ ──────────────────────▶ │ RemoteHost ─▶ PlayInput     │
 │ 화면·환경 정보     │ ◀────────────────────── │     └──────▶ PhoneView      │
 │                   │   소켓 2: 영상          │                             │
 │ VideoDecoder      │ ◀────────────────────── │ VideoStream ─▶ 인코더 DLL    │
@@ -27,24 +27,44 @@
 
 | 폴더 | 핵심 파일 | 역할 |
 |---|---|---|
-| `Session` | `RemoteHost` | 전체를 묶는다. 에디터와 함께 시작하고 스크립트를 다시 불러올 때 멈췄다가 다시 시작한다 |
+| `Session` | `RemoteHost` | 에디터와 함께 시작하고, 연결된 휴대폰과 실행 중인 게임을 이어 준다. 일은 아래 클래스가 한다 |
 | | `RemoteServer`, `Connection` | 소켓 수신과 첫 인사, 메시지 단위 읽기와 쓰기 |
-| | `ClockSync` | 휴대폰 시계와의 차이를 추정한다. 최근 32회 중 왕복이 가장 짧은 값을 쓴다 |
+| | `PhoneSession` | 연결 하나에 딸린 모든 것: 휴대폰 정보, 시계, 마지막 응답 시각, 영상 소켓. 연결이 끝나면 통째로 버린다 |
+| | `Heartbeat` | 연결 확인과 adb 통로 되살리기. 메인 스레드와 따로 돈다 |
+| | `GameFrames` | Play 한 번 동안의 게임 속도, 가려짐, 일시정지 중 한 프레임 넘기기 |
+| | `EditorClock`, `ClockSync` | 에디터의 시각, 휴대폰 시계와의 차이. 최근 32회 중 왕복이 가장 짧은 값을 쓴다 |
 | | `AppSwitch` | 앱을 나가면 게임을 멈추고 `OnApplicationPause`를 보낸다 |
+| | `RemoteSettings` | 창에서 고른 값. 이 PC에만 저장한다 |
 | | `CoveredGameLimit` | **임시 코드.** 아래 "알려진 Unity 문제" 참고 |
-| `Protocol` | `Wire`, `Messages` | 메시지 종류와 형식 |
-| `Input` | `RemoteInput` | Input System에 가상 터치스크린과 센서를 만들고 값을 넣는다 |
-| | `TouchQueue` | 터치를 프레임별로 나눈다 |
-| | `PhoneKeyboard` | 포커스를 받은 입력 필드를 찾아 휴대폰 키보드와 맞춘다 |
-| `Video` | `VideoStream` | 캡처, 인코더, 전송을 잇는다 |
+| `Protocol` | `Wire` | 메시지 종류, 읽기와 쓰기 |
+| | `PhoneMessages`, `EditorMessages` | 휴대폰이 보내는 내용과 에디터가 보내는 내용. 필드 배치는 여기에만 있다 |
+| `Input` | `PlayInput` | 입력의 입구. 연결 상태에 맞춰 아래 셋을 켜고 끈다 |
+| | `RemoteInput`, `TouchQueue` | Input System의 가상 터치스크린과 센서, 터치를 프레임별로 나누기 |
+| | `PhoneKeyboard`, `GameTextField` | 휴대폰 키보드와 글 맞추기, 포커스를 받은 입력 필드(uGUI, TMP, UI Toolkit) 찾기 |
+| `Video` | `VideoStream` | 캡처와 전송 |
+| | `VideoPipeline` | 인코더와 흐름 제어, 텍스처 한 벌. 크기나 설정이 바뀌면 통째로 새로 만든다 |
 | | `FlowControl` | 확인받지 못한 프레임을 2장으로 제한하고 비트레이트를 조절한다 |
 | | `NativeEncoder` | 인코더 DLL 호출 |
-| | `LatencyStats` | 구간별 지연 |
+| | `LatencyStats` | 프레임별 시각을 모아 구간별 지연을 낸다 |
 | `View` | `PhoneView` | Play 동안 보기와 품질 단계를 휴대폰에 맞추고, 끝나면 되돌린다 |
-| | `SimulatorView` | Device Simulator의 내부 API를 쓰는 유일한 파일 |
+| | `SimulatorView`, `EditorInternals` | Unity 내부 API를 쓰는 곳. 아래 표 참고 |
 | | `ScreenGeometry` | safe area와 컷아웃을 네 방향으로 바꾼다 |
-| `Adb` | `AdbClient`, `PhoneLink` | adb 서버와 직접 통신해 휴대폰을 찾고 통로를 연다 |
+| `Adb` | `AdbClient`, `PhoneLink`, `AppFile` | adb 서버와 직접 통신해 휴대폰을 찾고 통로를 연다. `AppFile`은 설치할 앱을 정한다: 직접 빌드한 것이 있으면 그것, 없으면 릴리즈에서 받은 것 |
 | `UI` | `RemoteWindow`, `RemoteToolbar`, `EnvironmentChecks` | 창, 툴바 버튼, 환경 확인 |
+
+### 상태의 수명
+
+상태는 수명이 같은 것끼리 한 객체에 둔다. 끝날 때 객체를 버리면 되므로 따로 지울 목록이 없다.
+
+| 수명 | 객체 |
+|---|---|
+| 스크립트를 다시 불러올 때까지 | `RemoteServer`, `PhoneLink`, `Heartbeat`, `PlayInput` |
+| 휴대폰 연결 하나 | `PhoneSession` |
+| Play 한 번 | `GameFrames`, `RemoteInput` |
+| 연결과 Play가 겹치는 동안 | `VideoStream` |
+| 영상 크기와 설정이 같은 동안 | `VideoPipeline` |
+
+Play를 넘어 남는 정적 필드가 있는 클래스에는 `[NoAutoStaticsCleanup]`을 붙인다. 도메인을 다시 불러오지 않는 프로젝트에서 Unity가 값을 지우지 않게 하기 위해서다.
 
 `Core/PlayMode`에는 프레임이 다 그려진 시점을 알리는 `FrameHook` 하나만 있다. 에디터 전용 어셈블리에는 MonoBehaviour를 둘 수 없어서 따로 뺐고, `UNITY_EDITOR` 조건으로 게임 빌드에서 제외한다.
 
@@ -56,7 +76,19 @@
 - **연결 확인**: 0.25초마다 `PING`을 보낸다. 메인 스레드가 멈춰도 연결을 유지하고, 얼마나 멈췄는지 휴대폰에 알린다. 3초 동안 아무 응답이 없으면 연결을 닫는다.
 - **adb**: 휴대폰의 연결과 분리를 지켜본다.
 
-메인 스레드가 아닌 곳에서 쓰는 값은 `RemoteHost`의 `s_Lock`으로 지키거나 `volatile`이다.
+연결이 바뀌는 순간은 `RemoteHost`의 `s_SessionLock`으로 지킨다. 여러 스레드가 함께 쓰는 값은 한 번에 읽을 수 있게 객체 하나로 묶고 `volatile`로 둔다. 필드를 하나씩 읽으면 서로 다른 시점의 값이 섞일 수 있다.
+
+## 앱
+
+| 파일 | 역할 |
+|---|---|
+| `MainActivity` | 화면 구성과 수명. 에디터가 보낸 것을 화면에, 휴대폰에서 일어난 일을 에디터에 잇는다 |
+| `RemoteClient` | 두 소켓의 연결과 재시도 |
+| `Protocol`, `Messages` | 메시지 종류와 내용. 필드 배치는 여기에만 있다 |
+| `PhoneScreen` | 화면 크기, 컷아웃, 주사율, 허용 방향 |
+| `PhoneDecoder`, `VideoDecoder`, `FramePacer` | 디코더 고르기, 디코딩, 표시 시각 맞추기 |
+| `SensorSender`, `PhoneSettings`, `KeyboardBar` | 센서, 언어와 네트워크 같은 환경, 키보드 |
+| `StatusView` | 게임이 보이지 않을 때의 안내와 알림 |
 
 ## 영상이 가는 길
 
@@ -68,7 +100,7 @@
 
 원칙은 **쌓지 않는다**이다. H.264는 앞 프레임을 참조하므로 압축한 프레임은 버리지 않는다. PC는 압축하기 전에, 휴대폰은 디코딩한 뒤에만 버린다. 휴대폰이 프레임을 놓치면 `VIDEO_NEED_KEY_FRAME`으로 새 키프레임을 요청한다.
 
-해상도나 설정이 바뀌면 인코더를 새로 만들고 `VIDEO_CONFIG`부터 다시 보낸다.
+해상도나 설정이 바뀌면 `VideoPipeline`을 새로 만들고 `VIDEO_CONFIG`부터 다시 보낸다.
 
 ## 입력이 가는 길
 
@@ -91,9 +123,8 @@ Unity를 올릴 때 먼저 확인할 곳이다.
 | 위치 | 쓰는 것 | 없어지면 |
 |---|---|---|
 | `View/SimulatorView.cs` | Device Simulator의 기기 선택, 회전, 언어, 네트워크 | Game 보기로 넘어가고 창에 이유를 표시 |
-| `View/PhoneView.cs` | Game 보기의 선택된 해상도 번호, 플랫폼별 품질 단계 | 해상도를 되돌리지 않음, 품질을 바꾸지 않음 |
-| `Video/PlayModeViewTexture.cs` | 보기의 렌더 텍스처 | 일시정지 중 한 프레임 넘기기가 휴대폰에 보이지 않음 |
-| `Input/PhoneKeyboard.cs` | UI Toolkit 패널 목록, `TMP_InputField`의 글자 검사 | 일부 필드에서 키보드가 열리지 않거나 글자 검사가 빠짐 |
+| `View/EditorInternals.cs` | Game 보기의 선택된 해상도 번호, 플랫폼별 품질 단계, 보기의 렌더 텍스처 | 해상도를 되돌리지 않음, 품질을 바꾸지 않음, 일시정지 중 한 프레임 넘기기가 휴대폰에 보이지 않음 |
+| `Input/GameTextField.cs` | UI Toolkit 패널 목록, `TMP_InputField`의 글자 검사 | 일부 필드에서 키보드가 열리지 않거나 글자 검사가 빠짐 |
 
 ## 알려진 Unity 문제
 

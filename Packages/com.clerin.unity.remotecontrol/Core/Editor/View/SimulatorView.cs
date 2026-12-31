@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -12,6 +13,7 @@ namespace Clerin.UnityRemote
     /// so everything that depends on those internals is in this file. Each method throws if a later version changed
     /// them; <see cref="PhoneView"/> then uses the Game view.
     /// </summary>
+    [NoAutoStaticsCleanup]
     static class SimulatorView
     {
         const BindingFlags k_Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -84,10 +86,15 @@ namespace Clerin.UnityRemote
             }
         }
 
+        public static bool IsOpen => Window != null;
+
         static object Main => Window is { } window ? Get(window, "main") : null;
 
         static PropertyInfo Property(object target, string name) =>
             target.GetType().GetProperty(name, k_Flags) ?? throw new MissingMemberException(target.GetType().Name, name);
+
+        static FieldInfo Field(object target, string name) =>
+            target.GetType().GetField(name, k_Flags) ?? throw new MissingFieldException(target.GetType().Name, name);
 
         static object Get(object target, string name) => Property(target, name).GetValue(target);
         static void Set(object target, string name, object value) => Property(target, name).SetValue(target, value);
@@ -100,7 +107,7 @@ namespace Clerin.UnityRemote
             var previous = NameOf(Get(Main, "currentDevice"));
             var old = s_Phone;
             s_Phone = CreateAsset(info);
-            Insert();
+            Insert(old);
             if (old != null)
                 UnityEngine.Object.DestroyImmediate(old);
             return previous;
@@ -114,11 +121,12 @@ namespace Clerin.UnityRemote
                 Insert();
         }
 
-        static void Insert()
+        /// <summary>Puts the phone at the end of the device list, instead of <paramref name="replaced"/>, and selects it.</summary>
+        static void Insert(ScriptableObject replaced = null)
         {
             var main = Main;
-            var field = main.GetType().GetField("m_Devices", k_Flags) ?? throw new MissingFieldException("DeviceSimulatorMain", "m_Devices");
-            var others = ((Array)field.GetValue(main)).Cast<ScriptableObject>().Where(d => d != null && d.name != s_Phone.name).ToArray();
+            var field = Field(main, "m_Devices");
+            var others = ((Array)field.GetValue(main)).Cast<ScriptableObject>().Where(d => d != null && d != replaced && d.name != s_Phone.name).ToArray();
             var devices = Array.CreateInstance(s_Phone.GetType(), others.Length + 1);
             Array.Copy(others, devices, others.Length);
             devices.SetValue(s_Phone, others.Length);
@@ -161,8 +169,7 @@ namespace Clerin.UnityRemote
         /// </summary>
         public static (SystemLanguage language, NetworkReachability network) SetApplication(SystemLanguage language, NetworkReachability network)
         {
-            var application = Main.GetType().GetField("m_ApplicationSimulation", k_Flags)?.GetValue(Main)
-                ?? throw new MissingFieldException("DeviceSimulatorMain", "m_ApplicationSimulation");
+            var application = Field(Main, "m_ApplicationSimulation").GetValue(Main);
             var before = ((SystemLanguage)Get(application, "simulatedSystemLanguage"), (NetworkReachability)Get(application, "simulatedInternetReachability"));
             Set(application, "simulatedSystemLanguage", language);
             Set(application, "simulatedInternetReachability", network);

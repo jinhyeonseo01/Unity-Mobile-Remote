@@ -18,18 +18,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 
-/** A text field of the game that has focus in the editor. */
-class GameField(
-    val id: Int,
-    val revision: Int,
-    val type: Int,
-    val multiline: Boolean,
-    val secure: Boolean,
-    val limit: Int,
-    val text: String,
-    val placeholder: String,
-)
-
 /** The phone's keyboard with a line above it that shows the text, as Unity games have on Android. */
 @SuppressLint("ViewConstructor")
 class KeyboardBar(private val activity: Activity, private val send: (Message) -> Unit) : LinearLayout(activity) {
@@ -154,7 +142,7 @@ class KeyboardBar(private val activity: Activity, private val send: (Message) ->
         if (status == EDITING && text == sentText && caret == sentCaret) return
         sentText = text
         sentCaret = caret
-        send(Message(Protocol.TEXT).i32(current.id).i32(++revision).u8(status).i32(caret).str(text))
+        send(AppMessages.text(current.id, ++revision, status, caret, text))
     }
 
     private fun finish(status: Int) {

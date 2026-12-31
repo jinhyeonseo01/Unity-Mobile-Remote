@@ -13,25 +13,25 @@ namespace Clerin.UnityRemote
     /// </summary>
     sealed class RemoteServer : IDisposable
     {
-        public sealed class Client
-        {
-            public Connection Connection;
-            public HelloMessage Hello;
-        }
-
         const int k_HandshakeTimeoutMs = 3000;
 
         readonly TcpListener m_Listener;
         readonly string m_EditorVersion;
         readonly string m_Project;
+        readonly Action<Connection, HelloMessage> m_Serve;
         readonly ConcurrentDictionary<Connection, byte> m_Open = new ConcurrentDictionary<Connection, byte>();
         volatile bool m_Stopped;
 
         /// <param name="preferredPort">Reused after a script reload so the phone's tunnel stays valid.</param>
-        public RemoteServer(int preferredPort, string editorVersion, string project)
+        /// <param name="serve">
+        /// Called on the connection's own thread after a successful greeting. It reads messages until the connection
+        /// ends, which <see cref="Connection.Read"/> reports with an exception; then the connection is closed.
+        /// </param>
+        public RemoteServer(int preferredPort, string editorVersion, string project, Action<Connection, HelloMessage> serve)
         {
             m_EditorVersion = editorVersion;
             m_Project = project;
+            m_Serve = serve;
             try
             {
                 m_Listener = Listen(preferredPort);
@@ -46,14 +46,8 @@ namespace Clerin.UnityRemote
 
         public int Port { get; }
 
-        /// <summary>
-        /// Raised on the client's own thread after a successful handshake. The handler reads messages until the
-        /// connection ends; the connection is closed when it returns.
-        /// </summary>
-        public Action<Client> Connected;
-
-        /// <summary>A phone app that cannot talk to this package version, with the reason.</summary>
-        public volatile string Incompatible;
+        /// <summary>Whether the app that greeted last can talk to this package, and otherwise which of them is too old.</summary>
+        public volatile HelloResult LastGreeting = HelloResult.Ok;
 
         static TcpListener Listen(int port)
         {
@@ -95,19 +89,12 @@ namespace Clerin.UnityRemote
                     throw new ProtocolException("Expected a greeting");
                 var hello = HelloMessage.Read(new WireReader(payload));
                 var result = hello.Check();
-                connection.Send(new WireWriter().Begin(MessageType.HelloAck)
-                    .U32(Wire.Magic).U16(Wire.Protocol).U16(Wire.MinProtocol).U8((byte)result)
-                    .Str(m_EditorVersion).Str(m_Project).End());
+                connection.Send(new WireWriter().HelloAck(result, m_EditorVersion, m_Project));
+                LastGreeting = result;
                 if (result != HelloResult.Ok)
-                {
-                    Incompatible = result == HelloResult.AppOutdated
-                        ? "The app on the phone is older than this package. Update the app."
-                        : "The app on the phone is newer than this package. Update the package.";
                     return;
-                }
-                Incompatible = null;
                 connection.SetReceiveTimeout(0);
-                Connected?.Invoke(new Client { Connection = connection, Hello = hello });
+                m_Serve(connection, hello);
             }
             catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
             {

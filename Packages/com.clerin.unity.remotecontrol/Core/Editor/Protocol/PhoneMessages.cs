@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
@@ -7,7 +8,14 @@ namespace Clerin.UnityRemote
 {
     enum SocketRole : byte { Control = 0, Video = 1 }
 
-    enum HelloResult : byte { Ok = 0, AppOutdated = 1, EditorOutdated = 2, NoControlSession = 3 }
+    enum HelloResult : byte
+    {
+        Ok = 0,
+        AppOutdated = 1,
+        EditorOutdated = 2,
+        /// <summary>Reserved: a socket that needs a control connection came without one. Today it is just closed.</summary>
+        NoControlSession = 3,
+    }
 
     enum RemotePlayState : byte { Editing = 0, Playing = 1, Paused = 2 }
 
@@ -132,6 +140,7 @@ namespace Clerin.UnityRemote
         public RectInt[] Cutouts;
         public string Manufacturer, Model, Os;
         public int MemoryMb;
+        /// <summary>Reserved: the app sends an empty text today.</summary>
         public string Gpu;
         public string Decoder;
         /// <summary>Whether the decoder has a mode that returns every picture at once.</summary>
@@ -183,6 +192,53 @@ namespace Clerin.UnityRemote
         public float Pressure;
         /// <summary>Touch radius as a fraction of the video width.</summary>
         public float Radius;
+
+        public readonly bool Ends => Phase is RemoteTouchPhase.Ended or RemoteTouchPhase.Canceled;
+
+        /// <summary>Replaces the content of <paramref name="touches"/> with one message: all fingers that changed at one moment.</summary>
+        public static void Read(WireReader r, List<RemoteTouch> touches)
+        {
+            touches.Clear();
+            var time = r.I64();
+            var count = r.U8();
+            for (var i = 0; i < count; i++)
+            {
+                var touch = new RemoteTouch
+                {
+                    PhoneTimeUs = time,
+                    PointerId = r.U8(),
+                    Phase = (RemoteTouchPhase)r.U8(),
+                    Position = new Vector2(r.F32(), r.F32()),
+                    Pressure = r.F32(),
+                    Radius = r.F32(),
+                };
+                if (touch.Phase is < RemoteTouchPhase.Began or > RemoteTouchPhase.Canceled)
+                    throw new ProtocolException("Unknown touch phase");
+                touches.Add(touch);
+            }
+        }
+    }
+
+    enum TextInputStatus : byte { Editing = 0, Done = 1, Canceled = 2 }
+
+    /// <summary>What was typed on the phone's keyboard: the whole text, not a single key.</summary>
+    struct TextInput
+    {
+        public uint Field;
+        /// <summary>Counts edits on the phone; sent back so the phone can tell a correction from old news.</summary>
+        public uint Revision;
+        public TextInputStatus Status;
+        public int Caret;
+        public string Text;
+
+        public static TextInput Read(WireReader r) => new TextInput
+        {
+            Field = r.U32(),
+            Revision = r.U32(),
+            Status = (TextInputStatus)r.U8(),
+            Caret = r.I32(),
+            Text = r.Str(),
+        };
     }
 
     struct SensorSample

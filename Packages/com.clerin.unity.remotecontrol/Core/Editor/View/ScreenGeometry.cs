@@ -1,4 +1,5 @@
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace Clerin.UnityRemote
@@ -15,6 +16,7 @@ namespace Clerin.UnityRemote
     /// The phone reports its screen the way it is held right now. This turns that into the four orientations
     /// a game can see. One quarter turn moves the portrait top edge to the left: landscape left.
     /// </summary>
+    [NoAutoStaticsCleanup]
     static class ScreenGeometry
     {
         static readonly ScreenOrientation[] s_Orientations =

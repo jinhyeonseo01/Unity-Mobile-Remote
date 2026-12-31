@@ -10,7 +10,7 @@ namespace Clerin.UnityRemote
     sealed class TouchQueue
     {
         /// <summary>Touches are not replayed after the game stood still for longer than this.</summary>
-        public const long StandstillUs = 1_000_000;
+        const long k_StandstillUs = 1_000_000;
 
         readonly Queue<RemoteTouch> m_Pending = new Queue<RemoteTouch>();
         readonly HashSet<byte> m_Began = new HashSet<byte>();
@@ -53,7 +53,7 @@ namespace Clerin.UnityRemote
         /// <summary>Moves everything that belongs to the next game frame into <paramref name="frame"/>, in order.</summary>
         public void TakeFrame(List<RemoteTouch> frame, long nowUs)
         {
-            var standstill = m_LastFrameUs != 0 && nowUs - m_LastFrameUs > StandstillUs;
+            var standstill = m_LastFrameUs != 0 && nowUs - m_LastFrameUs > k_StandstillUs;
             m_LastFrameUs = nowUs;
             frame.Clear();
             m_Began.Clear();
@@ -65,12 +65,11 @@ namespace Clerin.UnityRemote
                 while (m_Pending.Count > 0)
                 {
                     var touch = m_Pending.Peek();
-                    var ends = touch.Phase is RemoteTouchPhase.Ended or RemoteTouchPhase.Canceled;
                     // Stop before an end whose begin is in this frame, and before a new begin after an end.
-                    if (ends && m_Began.Contains(touch.PointerId) ||
+                    if (touch.Ends && m_Began.Contains(touch.PointerId) ||
                         touch.Phase == RemoteTouchPhase.Began && m_Ended.Contains(touch.PointerId))
                         return;
-                    if (ends)
+                    if (touch.Ends)
                     {
                         m_Ended.Add(touch.PointerId);
                         m_Down.Remove(touch.PointerId);
@@ -93,7 +92,7 @@ namespace Clerin.UnityRemote
             var held = new Dictionary<byte, RemoteTouch>();
             foreach (var touch in m_Pending)
             {
-                if (touch.Phase is RemoteTouchPhase.Ended or RemoteTouchPhase.Canceled)
+                if (touch.Ends)
                 {
                     held.Remove(touch.PointerId);
                     // Only the finger the game knows about needs to be let go; taps in between never happened.
@@ -111,29 +110,6 @@ namespace Clerin.UnityRemote
                 var touch = pair.Value;
                 touch.Phase = m_Down.ContainsKey(pair.Key) && !released.ContainsKey(pair.Key) ? RemoteTouchPhase.Moved : RemoteTouchPhase.Began;
                 m_Pending.Enqueue(touch);
-            }
-        }
-
-        /// <summary>Decodes one Touch message: [i64 time][u8 count] then per touch id, phase, x, y, pressure, radius.</summary>
-        public static void Read(WireReader r, List<RemoteTouch> touches)
-        {
-            touches.Clear();
-            var time = r.I64();
-            var count = r.U8();
-            for (var i = 0; i < count; i++)
-            {
-                var touch = new RemoteTouch
-                {
-                    PhoneTimeUs = time,
-                    PointerId = r.U8(),
-                    Phase = (RemoteTouchPhase)r.U8(),
-                    Position = new UnityEngine.Vector2(r.F32(), r.F32()),
-                    Pressure = r.F32(),
-                    Radius = r.F32(),
-                };
-                if (touch.Phase is < RemoteTouchPhase.Began or > RemoteTouchPhase.Canceled)
-                    throw new ProtocolException("Unknown touch phase");
-                touches.Add(touch);
             }
         }
     }

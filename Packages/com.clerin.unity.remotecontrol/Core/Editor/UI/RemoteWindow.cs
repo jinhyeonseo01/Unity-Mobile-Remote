@@ -1,26 +1,31 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
-using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace Clerin.UnityRemote
 {
     /// <summary>One narrow panel: what is the phone doing, and the one thing to do next.</summary>
     sealed class RemoteWindow : EditorWindow
     {
+        /// <summary>
+        /// Drawing any editor window can hold up the graphics card for up to 25 ms, and with it the picture for the
+        /// phone. The phone then keeps a frame in reserve until 120 in a row were on time, two seconds at 60 fps.
+        /// So the numbers, which always change, must be drawn much less often than that.
+        /// </summary>
+        const double k_StatsSeconds = 5;
+        /// <summary>Fewer say little: the first frames of a stream are slow.</summary>
+        const int k_EnoughFrames = 30;
+
         Label m_Title, m_Detail, m_Stats, m_VideoSummary, m_Facts;
         Foldout m_Environment;
         VisualElement m_Problems, m_Custom;
         Button m_Action;
         string m_ShownProblems;
-        double m_NextCheck;
-        Task m_Install;
-        string m_InstallError;
+        double m_NextCheck, m_NextStats;
 
         [MenuItem("Window/Unity Remote")]
         public static void Open()
@@ -28,15 +33,6 @@ namespace Clerin.UnityRemote
             // Beside the Inspector: in front of the game, the window would keep Unity from rendering it.
             var inspector = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
             GetWindow<RemoteWindow>("Unity Remote", true, inspector).minSize = new Vector2(260, 320);
-        }
-
-        static string ApkPath
-        {
-            get
-            {
-                var package = PackageInfo.FindForAssembly(typeof(RemoteWindow).Assembly);
-                return package == null ? null : Path.Combine(package.resolvedPath, "Companion~", "UnityRemote.apk");
-            }
         }
 
         void CreateGUI()
@@ -55,11 +51,7 @@ namespace Clerin.UnityRemote
                 tooltip = "The Device Simulator also gives the game the phone's safe area, orientation, model and language. " +
                     "The Game view only takes its resolution.",
             };
-            view.RegisterValueChangedCallback(e =>
-            {
-                RemoteSettings.View = (RemoteView)e.newValue;
-                RemoteHost.RefreshView();
-            });
+            view.RegisterValueChangedCallback(e => RemoteSettings.View = (RemoteView)e.newValue);
             root.Add(m_Title);
             root.Add(m_Detail);
             root.Add(m_Action);
@@ -99,9 +91,9 @@ namespace Clerin.UnityRemote
             var custom = RemoteSettings.CustomVideo;
             m_Custom.Add(Choice("Resolution", "Length of the short side. Original is the phone's own.", new List<int> { 720, 1080, VideoSettings.Original }, custom.ShortSide,
                 v => v == VideoSettings.Original ? "Original" : v.ToString(),
-                v => RemoteSettings.CustomVideo = new VideoSettings(v, RemoteSettings.CustomVideo.Fps, RemoteSettings.CustomVideo.Megabits)));
+                v => RemoteSettings.CustomVideo = RemoteSettings.CustomVideo.With(shortSide: v)));
             m_Custom.Add(Choice("Frame rate", "Never more than the phone's display shows.", new List<int> { 30, 60, 120 }, custom.Fps, v => v + " fps",
-                v => RemoteSettings.CustomVideo = new VideoSettings(RemoteSettings.CustomVideo.ShortSide, v, RemoteSettings.CustomVideo.Megabits)));
+                v => RemoteSettings.CustomVideo = RemoteSettings.CustomVideo.With(fps: v)));
             var bitrate = new IntegerField("Bitrate (Mbps)")
             {
                 value = custom.Megabits,
@@ -110,9 +102,8 @@ namespace Clerin.UnityRemote
             };
             bitrate.RegisterValueChangedCallback(e =>
             {
-                var value = e.newValue <= 0 ? 0 : Mathf.Clamp(e.newValue, VideoSettings.MinMegabits, VideoSettings.MaxMegabits);
-                bitrate.SetValueWithoutNotify(value);
-                RemoteSettings.CustomVideo = new VideoSettings(RemoteSettings.CustomVideo.ShortSide, RemoteSettings.CustomVideo.Fps, value);
+                RemoteSettings.CustomVideo = RemoteSettings.CustomVideo.With(megabits: e.newValue);
+                bitrate.SetValueWithoutNotify(RemoteSettings.CustomVideo.Megabits);
                 Refresh();
             });
             m_Custom.Add(bitrate);
@@ -147,9 +138,7 @@ namespace Clerin.UnityRemote
         void RefreshVideoSettings()
         {
             var device = RemoteHost.Device;
-            var video = RemoteSettings.Video;
-            if (device != null)
-                video = video.LimitTo(device.RefreshRate);
+            var video = RemoteSettings.VideoFor(device);
             m_Custom.style.display = RemoteSettings.Preset == VideoPreset.Custom ? DisplayStyle.Flex : DisplayStyle.None;
             if (device == null)
             {
@@ -192,15 +181,16 @@ namespace Clerin.UnityRemote
                 RemoteStatus.NoPhone => ("Connect a phone by USB", "Turn on USB debugging in the phone's developer options.", null),
                 RemoteStatus.Unauthorized => ("Allow USB debugging", "Confirm the message on the phone.", null),
                 RemoteStatus.AppMissing => (phone.Model, "The Unity Remote app is not installed.", "Install app"),
-                RemoteStatus.Incompatible => (phone.Model, RemoteHost.IncompatibleReason, "Update app"),
+                RemoteStatus.AppOutdated => (phone.Model, "The app on the phone is too old for this package.", "Update app"),
+                RemoteStatus.PackageOutdated => (phone.Model, "The app on the phone is too new for this package. Update the package in the Package Manager.", null),
                 RemoteStatus.OpenApp => (phone.Model, "Ready to connect.", "Open app on phone"),
                 RemoteStatus.Connected => (RemoteHost.Device?.Model ?? "Connected", EditorApplication.isPlaying ? "Waiting for video." : "Press Play to start.", EditorApplication.isPlaying ? null : "Play"),
                 _ => (RemoteHost.Device?.Model ?? "Connected", "Streaming.", null),
             };
-            if (m_Install is { IsCompleted: false })
+            if (RemoteHost.Installing)
                 (detail, action) = ("Installing the app…", null);
-            else if (m_InstallError != null)
-                detail = m_InstallError;
+            else if (RemoteHost.Status is RemoteStatus.AppMissing or RemoteStatus.AppOutdated)
+                detail = RemoteHost.InstallError ?? detail;
             m_Title.text = title;
             m_Detail.text = RemoteHost.Video?.Error ?? detail;
             m_Action.text = action ?? "";
@@ -213,11 +203,24 @@ namespace Clerin.UnityRemote
                 RefreshEnvironment();
             }
 
+            RefreshStats();
+        }
+
+        void RefreshStats()
+        {
             var video = RemoteHost.Video;
             var report = video?.Latency.Report() ?? default;
-            m_Stats.text = report.Frames == 0 ? ""
-                : $"{report.Total:0} ms  ·  {report.Fps:0} fps  ·  {video.Bitrate / 1e6f:0.0} Mbps  ·  {video.Size.x}×{video.Size.y}\n" +
-                  $"encode {report.Encode:0.0}  usb {report.Transport:0.0}  decode {report.Decode:0.0}  display {report.Display:0.0}";
+            if (report.Frames < k_EnoughFrames)
+            {
+                m_Stats.text = "";
+                m_NextStats = 0;
+                return;
+            }
+            if (EditorApplication.timeSinceStartup < m_NextStats)
+                return;
+            m_NextStats = EditorApplication.timeSinceStartup + k_StatsSeconds;
+            m_Stats.text = $"{report.Total:0} ms  ·  {report.Fps:0} fps  ·  {video.Bitrate / 1e6f:0.0} Mbps  ·  {video.Size.x}×{video.Size.y}\n" +
+                $"encode {report.Encode:0.0}  usb {report.Transport:0.0}  decode {report.Decode:0.0}  display {report.Display:0.0}";
         }
 
         void OnAction()
@@ -226,21 +229,8 @@ namespace Clerin.UnityRemote
             switch (RemoteHost.Status)
             {
                 case RemoteStatus.AppMissing:
-                case RemoteStatus.Incompatible:
-                    var apk = ApkPath;
-                    m_InstallError = null;
-                    if (!File.Exists(apk))
-                    {
-                        m_InstallError = "This package does not contain the app.";
-                        break;
-                    }
-                    m_Install = Task.Run(() =>
-                    {
-                        if (phone.InstallApp(apk, out var error))
-                            phone.LaunchApp();
-                        else
-                            m_InstallError = error;
-                    });
+                case RemoteStatus.AppOutdated:
+                    RemoteHost.InstallApp();
                     break;
                 case RemoteStatus.OpenApp:
                     Task.Run(phone.LaunchApp);

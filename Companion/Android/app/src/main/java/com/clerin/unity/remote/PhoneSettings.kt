@@ -47,7 +47,7 @@ class PhoneSettings(private val context: Context, private val changed: () -> Uni
         displays.unregisterDisplayListener(displayListener)
     }
 
-    fun message() = message(context.resources.configuration.locales[0].toLanguageTag(), network, powerSave, refreshRate)
+    fun message() = AppMessages.environment(context.resources.configuration.locales[0].toLanguageTag(), network, powerSave, refreshRate)
 
     private fun currentRefreshRate() = displays.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 60f
 
@@ -76,8 +76,5 @@ class PhoneSettings(private val context: Context, private val changed: () -> Uni
         private const val NONE = 0
         private const val MOBILE = 1
         private const val LOCAL = 2
-
-        fun message(locale: String, network: Int, powerSave: Boolean, refreshRate: Float) =
-            Message(Protocol.ENVIRONMENT).str(locale).u8(network).u8(if (powerSave) 1 else 0).f32(refreshRate)
     }
 }

@@ -193,6 +193,13 @@ int Restart(const char* api, int width, int height, int count) {
             encoder.Submit(slot, i, NowUs(), wait);
             if (!encoder.WaitPacket(2000, packet)) return puts("FAIL no picture"), false;
         }
+        // The editor destroys the encoder while its sending thread waits for a packet.
+        std::thread waiting([&] { encoder.WaitPacket(2000, packet); });
+        Sleep(5);
+        const int64_t cancelled = NowUs();
+        encoder.Cancel();
+        waiting.join();
+        if (NowUs() - cancelled > 100'000) return puts("FAIL waiting thread was not woken up"), false;
         source.reset();
         return true;
     };

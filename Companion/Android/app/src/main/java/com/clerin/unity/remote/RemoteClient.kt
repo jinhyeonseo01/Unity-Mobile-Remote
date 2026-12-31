@@ -6,16 +6,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import java.io.IOException
-import java.nio.ByteBuffer
 import kotlin.random.Random
-
-/** What the editor says about the game. */
-class GameState(val play: PlayState, val orientations: Int, private val flags: Int, val project: String, val error: String) {
-    val insideSafeArea get() = flags and 1 != 0
-    val viewHidden get() = flags and 2 != 0
-}
-
-enum class PlayState { EDITING, PLAYING, PAUSED }
 
 /**
  * Keeps trying to reach the editor through the USB tunnel while started. One socket carries input and
@@ -24,9 +15,8 @@ enum class PlayState { EDITING, PLAYING, PAUSED }
 class RemoteClient(private val listener: Listener) {
     /** Called on background threads. */
     interface Listener {
-        /** Sent on every connection and again through [sendDeviceInfo]. */
-        fun deviceInfo(): Message
-        fun environment(): Message
+        /** What a new connection starts with. */
+        fun introduction(): List<Message>
         fun disconnected()
         fun incompatible(appOutdated: Boolean)
         fun state(state: GameState)
@@ -106,8 +96,7 @@ class RemoteClient(private val listener: Listener) {
             // Unplugging closes the socket at once. The time only has to outlast a stop at a breakpoint.
             lastPingUs = nowUs()
             link.setTimeout(SILENCE_MS)
-            link.send(listener.deviceInfo())
-            link.send(listener.environment())
+            listener.introduction().forEach(link::send)
             val videoThread = Thread({ runVideo(link) }, "video")
             videoThread.start()
             try {
@@ -116,12 +105,12 @@ class RemoteClient(private val listener: Listener) {
                     val body = reader.next()
                     when (reader.type) {
                         Protocol.PING -> {
-                            link.send(Message(Protocol.PONG).i64(body.getLong()).i64(nowUs()))
+                            link.send(AppMessages.pong(body.getLong(), nowUs()))
                             lastPingUs = nowUs()
                             stalledMs = if (body.remaining() >= 4) body.getInt() else 0
                         }
-                        Protocol.STATE -> listener.state(readState(body))
-                        Protocol.KEYBOARD -> listener.keyboard(readField(body))
+                        Protocol.STATE -> listener.state(EditorMessages.state(body))
+                        Protocol.KEYBOARD -> listener.keyboard(EditorMessages.keyboard(body))
                         Protocol.SENSOR_REQUEST -> listener.sensors(body.getInt())
                     }
                 }
@@ -159,7 +148,7 @@ class RemoteClient(private val listener: Listener) {
                     Protocol.VIDEO_CONFIG -> listener.videoSize(body.getInt(), body.getInt())
                     Protocol.VIDEO_FRAME -> {
                         val frameId = body.getLong()
-                        link.send(Message(Protocol.VIDEO_RECEIVED).i64(frameId).i64(nowUs()))
+                        link.send(AppMessages.videoReceived(frameId, nowUs()))
                         val captureUs = body.getLong()
                         val keyFrame = body.u8() != 0
                         listener.videoFrame(frameId, captureUs, keyFrame, reader.data, Protocol.VIDEO_FRAME_HEADER, reader.length - Protocol.VIDEO_FRAME_HEADER)
@@ -206,8 +195,6 @@ class RemoteClient(private val listener: Listener) {
         sender.post { current.control?.send(message) }
     }
 
-    fun sendDeviceInfo() = send(listener.deviceInfo())
-
     fun sendVideo(message: Message) {
         val current = run ?: return
         sender.post { current.video?.send(message) }
@@ -218,7 +205,7 @@ class RemoteClient(private val listener: Listener) {
         try {
             link.connect()
             link.setTimeout(HANDSHAKE_MS)
-            link.send(Protocol.hello(role, clientId, BuildConfig.VERSION_NAME))
+            link.send(AppMessages.hello(role, clientId, BuildConfig.VERSION_NAME))
             val reader = MessageReader(link.input)
             val body = reader.next()
             if (reader.type != Protocol.HELLO_ACK || body.getInt() != Protocol.MAGIC) throw IOException("Not a Unity editor")
@@ -236,19 +223,6 @@ class RemoteClient(private val listener: Listener) {
     }
 
     companion object {
-        fun readState(body: ByteBuffer) =
-            GameState(PlayState.entries.getOrElse(body.u8()) { PlayState.EDITING }, body.u8(), body.u8(), body.str(), body.str())
-
-        fun readField(body: ByteBuffer): GameField? {
-            val visible = body.u8() != 0
-            val id = body.getInt()
-            if (!visible) return null
-            val revision = body.getInt()
-            val type = body.u8()
-            val flags = body.u8()
-            return GameField(id, revision, type, flags and 1 != 0, flags and 2 != 0, body.getInt(), body.str(), body.str())
-        }
-
         private const val HANDSHAKE_MS = 3000
         private const val SILENCE_MS = 15000
         private const val RETRY_MS = 400L

@@ -22,8 +22,12 @@ namespace Clerin.UnityRemote
         {
             ShortSide = shortSide;
             Fps = fps;
-            Megabits = megabits;
+            Megabits = megabits <= 0 ? 0 : Mathf.Clamp(megabits, MinMegabits, MaxMegabits);
         }
+
+        /// <summary>The same settings with some of them changed.</summary>
+        public VideoSettings With(int? shortSide = null, int? fps = null, int? megabits = null) =>
+            new VideoSettings(shortSide ?? ShortSide, fps ?? Fps, megabits ?? Megabits);
 
         public static VideoSettings For(VideoPreset preset, VideoSettings custom) => preset switch
         {
@@ -35,7 +39,7 @@ namespace Clerin.UnityRemote
 
         /// <summary>More frames than the phone's display shows only cost time.</summary>
         public VideoSettings LimitTo(float refreshRate) =>
-            refreshRate >= 24 && Fps > Mathf.CeilToInt(refreshRate) ? new VideoSettings(ShortSide, Mathf.RoundToInt(refreshRate), Megabits) : this;
+            refreshRate >= 24 && Fps > Mathf.CeilToInt(refreshRate) ? With(fps: Mathf.RoundToInt(refreshRate)) : this;
 
         public Vector2Int EncodeSize(int width, int height)
         {
@@ -53,7 +57,7 @@ namespace Clerin.UnityRemote
         public int MaxBitrate(Vector2Int size)
         {
             if (Megabits > 0)
-                return Mathf.Clamp(Megabits, MinMegabits, MaxMegabits) * 1_000_000;
+                return Megabits * 1_000_000;
             var pixels = size.x * (float)size.y / (1080 * 2340);
             return (int)(1_000_000 * Mathf.Clamp(24 * pixels * Mathf.Pow(Fps / 60f, 0.6f), MinMegabits, 80));
         }

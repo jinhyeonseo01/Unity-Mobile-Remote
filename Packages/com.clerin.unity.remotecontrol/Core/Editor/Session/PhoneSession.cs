@@ -1,0 +1,110 @@
+using System;
+using System.Threading;
+
+namespace Clerin.UnityRemote
+{
+    /// <summary>
+    /// One connection of the app, and everything the phone said about itself on it. It is thrown away with the
+    /// connection, so nothing about a phone that left can still reach the editor.
+    /// </summary>
+    sealed class PhoneSession : IDisposable
+    {
+        readonly Connection m_Control;
+        readonly PlayInput m_Input;
+        readonly WireWriter m_Message = new WireWriter();
+        volatile DeviceInfo m_Device;
+        volatile PhoneEnvironment m_Environment;
+        volatile Connection m_Video;
+        long m_LastHeardUs = EditorClock.NowUs();
+
+        bool m_Reported;
+        GameState m_ReportedState;
+        uint m_ReportedSensors;
+
+        public PhoneSession(Connection control, ulong clientId, PlayInput input)
+        {
+            m_Control = control;
+            m_Input = input;
+            ClientId = clientId;
+        }
+
+        /// <summary>The run of the app that the video socket has to belong to as well.</summary>
+        public ulong ClientId { get; }
+
+        public ClockSync Clock { get; } = new ClockSync();
+
+        /// <summary>The phone and its screen as it is held now; a new object for every change. Null until the phone sent it.</summary>
+        public DeviceInfo Device => m_Device;
+
+        /// <summary>What the phone last said about its settings, or null.</summary>
+        public PhoneEnvironment Environment => m_Environment;
+
+        /// <summary>The newest video socket, or null.</summary>
+        public Connection Video => m_Video;
+
+        public long LastHeardUs => Interlocked.Read(ref m_LastHeardUs);
+
+        /// <summary>Also for times at which nobody could have listened.</summary>
+        public void HeardAt(long nowUs) => Interlocked.Exchange(ref m_LastHeardUs, nowUs);
+
+        /// <summary>Call from any thread.</summary>
+        public bool Send(ArraySegment<byte> message) => m_Control.Send(message);
+
+        /// <summary>Reads until the connection ends, which it does with an exception. Runs on the connection's thread.</summary>
+        public void Run()
+        {
+            while (true)
+            {
+                var payload = new WireReader(m_Control.Read(out var type));
+                var now = EditorClock.NowUs();
+                HeardAt(now);
+                switch (type)
+                {
+                    case MessageType.Pong:
+                        Clock.Add(payload.I64(), payload.I64(), now);
+                        break;
+                    case MessageType.DeviceInfo:
+                        m_Device = DeviceInfo.Read(payload);
+                        break;
+                    case MessageType.Environment:
+                        m_Environment = PhoneEnvironment.Read(payload);
+                        break;
+                    case MessageType.AppState:
+                        AppSwitch.PhoneLeft = payload.U8() != 0;
+                        break;
+                    default:
+                        m_Input.Receive(this, type, payload);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>Takes the place of an earlier video socket.</summary>
+        public void AttachVideo(Connection video)
+        {
+            var old = m_Video;
+            m_Video = video;
+            old?.Dispose();
+            if (!m_Control.IsOpen)
+                video.Dispose();
+        }
+
+        /// <summary>Tells the phone what changed since the last call. Main thread only.</summary>
+        public void Report(in GameState state, uint sensors)
+        {
+            if (!m_Reported || !state.Equals(m_ReportedState))
+                Send(m_Message.State(state));
+            if (!m_Reported || sensors != m_ReportedSensors)
+                Send(m_Message.SensorRequest(sensors));
+            m_Reported = true;
+            m_ReportedState = state;
+            m_ReportedSensors = sensors;
+        }
+
+        public void Dispose()
+        {
+            m_Control.Dispose();
+            m_Video?.Dispose();
+        }
+    }
+}

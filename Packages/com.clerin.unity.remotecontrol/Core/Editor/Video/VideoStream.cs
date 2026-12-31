@@ -1,41 +1,29 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 
 namespace Clerin.UnityRemote
 {
     /// <summary>
-    /// Sends the game's final image to one video connection. Capture runs on the main thread;
-    /// sending and confirmations run on their own threads.
+    /// Sends the game's final image to one video connection. Capture runs on the main thread, sending on a thread
+    /// of its own, and confirmations arrive on the connection's thread.
     /// </summary>
     sealed class VideoStream : IDisposable
     {
         const int k_MaxPacket = 8 * 1024 * 1024;
 
-        struct FrameTimes
-        {
-            public long CapturedUs, EncodedUs, ReceivedUs;
-        }
-
         readonly Connection m_Connection;
         readonly ClockSync m_Clock;
         readonly CommandBuffer m_Commands = new CommandBuffer { name = "Unity Remote" };
-        readonly Dictionary<ulong, FrameTimes> m_Times = new Dictionary<ulong, FrameTimes>();
         readonly byte[] m_Packet = new byte[k_MaxPacket];
 
-        NativeEncoder m_Encoder;
+        volatile VideoPipeline m_Pipeline;
+        volatile string m_Error;
         Thread m_Sender;
-        FlowControl m_Flow;
-        RenderTexture m_Screen;
-        RenderTexture m_Frame;
-        IntPtr m_FramePointer;
         ulong m_FrameId;
         long m_NextCaptureUs;
         VideoSettings m_Settings;
-        bool m_SettingsChanged;
 
         public VideoStream(Connection connection, ClockSync clock, VideoSettings settings)
         {
@@ -45,10 +33,11 @@ namespace Clerin.UnityRemote
         }
 
         public LatencyStats Latency { get; } = new LatencyStats();
-        public string Error { get; private set; }
-        public string EncoderName { get; private set; } = "";
-        public Vector2Int Size { get; private set; }
-        public int Bitrate => m_Flow?.Bitrate ?? 0;
+        /// <summary>Why there is no video, or null.</summary>
+        public string Error => m_Error;
+        public Vector2Int Size => m_Pipeline?.Size ?? default;
+        public int Bitrate => m_Pipeline?.Flow.Bitrate ?? 0;
+        /// <summary>Frames that were not captured because earlier ones were still on their way.</summary>
         public int Skipped { get; private set; }
         public bool IsOpen => m_Connection.IsOpen;
         public bool Owns(Connection connection) => m_Connection == connection;
@@ -62,189 +51,141 @@ namespace Clerin.UnityRemote
                 if (value.Equals(m_Settings))
                     return;
                 m_Settings = value;
-                m_SettingsChanged = true;
-                Error = null;
+                if (m_Error == null)
+                    return;
+                // Other settings may work.
+                Release();
+                m_Error = null;
             }
         }
 
         /// <summary>Call right after the game rendered a frame.</summary>
         public void Capture() => Capture(null);
 
-        /// <summary>Sends the picture of a single step while the game is paused.</summary>
+        /// <summary>Sends the picture of a single step while the game is paused: Unity runs no end-of-frame code for it.</summary>
         public void CaptureStep()
         {
-            var view = PlayModeViewTexture.Current;
-            if (view != null && view.IsCreated())
-                Capture(view);
+            if (EditorInternals.Picture is { } picture)
+                Capture(picture);
         }
 
-        void Capture(RenderTexture view)
+        void Capture(RenderTexture picture)
         {
-            if (!m_Connection.IsOpen || Error != null)
+            if (!m_Connection.IsOpen || m_Error != null)
                 return;
-            var now = ClockSync.NowUs();
+            var now = EditorClock.NowUs();
             var interval = 1_000_000 / m_Settings.Fps;
             // Accept a frame slightly early so a game running at exactly this rate is not halved.
             if (now < m_NextCaptureUs - interval / 4)
                 return;
-            if (!(view != null ? Prepare(view.width, view.height) : Prepare(Screen.width, Screen.height)))
+            var pipeline = picture != null ? Prepare(picture.width, picture.height) : Prepare(Screen.width, Screen.height);
+            if (pipeline == null)
                 return;
-            if (!m_Flow.CanCapture(now))
+            if (!pipeline.Flow.CanCapture(now))
             {
                 Skipped++;
                 return;
             }
             m_NextCaptureUs = Math.Max(m_NextCaptureUs + interval, now);
 
-            if (view == null)
-                ScreenCapture.CaptureScreenshotIntoRenderTexture(m_Screen);
+            if (picture == null)
+            {
+                ScreenCapture.CaptureScreenshotIntoRenderTexture(pipeline.Screen);
+                picture = pipeline.Screen;
+            }
             m_FrameId++;
-            lock (m_Times)
-                m_Times[m_FrameId] = new FrameTimes { CapturedUs = now };
-            m_Flow.Captured(m_FrameId, now);
+            Latency.Captured(m_FrameId, now);
+            pipeline.Flow.Captured(m_FrameId, now);
 
             m_Commands.Clear();
-            m_Commands.Blit(view != null ? view : m_Screen, m_Frame);
-            m_Commands.IssuePluginEventAndData(NativeEncoder.RenderEvent, NativeEncoder.EventId, m_Encoder.PrepareFrame(m_FramePointer, m_FrameId));
+            m_Commands.Blit(picture, pipeline.Frame);
+            m_Commands.IssuePluginEventAndData(NativeEncoder.RenderEvent, NativeEncoder.EventId,
+                pipeline.Encoder.PrepareFrame(pipeline.FramePointer, m_FrameId));
             Graphics.ExecuteCommandBuffer(m_Commands);
         }
 
-        bool Prepare(int width, int height)
+        VideoPipeline Prepare(int width, int height)
         {
-            if (!m_SettingsChanged && m_Screen != null && m_Screen.width == width && m_Screen.height == height)
-                return true;
+            if (m_Pipeline is { } current && current.Fits(width, height, m_Settings))
+                return current;
             Release();
-            m_SettingsChanged = false;
-            var size = m_Settings.EncodeSize(width, height);
-            var bitrate = m_Settings.MaxBitrate(size);
-            m_Encoder = NativeEncoder.Create(size.x, size.y, m_Settings.Fps, bitrate, out var error);
-            if (m_Encoder == null)
+            var pipeline = VideoPipeline.Create(width, height, m_Settings, out var error);
+            if (pipeline == null)
             {
-                Error = error;
-                return false;
+                m_Error = error;
+                return null;
             }
-            EncoderName = m_Encoder.Name;
-            Size = size;
-            m_Screen = CreateTexture(width, height);
-            m_Frame = CreateTexture(size.x, size.y);
-            m_FramePointer = m_Frame.GetNativeTexturePtr();
-            m_Flow = new FlowControl(bitrate, m_Settings.Fps);
             Latency.Clear();
-            lock (m_Times)
-                m_Times.Clear();
-
-            m_Connection.Send(new WireWriter().Begin(MessageType.VideoConfig).I32(size.x).I32(size.y).U8(0).End());
-            var encoder = m_Encoder;
-            var flow = m_Flow;
-            m_Sender = new Thread(() => Send(encoder, flow)) { IsBackground = true, Name = "Unity Remote video", Priority = System.Threading.ThreadPriority.AboveNormal };
+            m_Connection.Send(new WireWriter().VideoConfig(pipeline.Size));
+            m_Pipeline = pipeline;
+            m_Sender = new Thread(() => Send(pipeline.Encoder))
+            {
+                IsBackground = true, Name = "Unity Remote video", Priority = System.Threading.ThreadPriority.AboveNormal,
+            };
             m_Sender.Start();
-            return true;
+            return pipeline;
         }
 
-        static RenderTexture CreateTexture(int width, int height)
-        {
-            // The bytes must end up display-encoded. In a linear project Unity captures linear values,
-            // and an sRGB target encodes them on write.
-            var format = QualitySettings.activeColorSpace == ColorSpace.Linear ? GraphicsFormat.B8G8R8A8_SRGB : GraphicsFormat.B8G8R8A8_UNorm;
-            var texture = new RenderTexture(width, height, 0, format) { hideFlags = HideFlags.HideAndDontSave, name = "Unity Remote" };
-            texture.Create();
-            return texture;
-        }
-
-        void Send(NativeEncoder encoder, FlowControl flow)
+        void Send(NativeEncoder encoder)
         {
             var head = new WireWriter();
             while (true)
             {
-                var result = encoder.WaitPacket(200, m_Packet, out var info);
-                if (result == 0)
-                    continue;
-                if (result == -1)
+                var result = encoder.WaitPacket(200, m_Packet, out var packet);
+                if (result == PacketResult.Stopped)
                 {
-                    var error = encoder.Error;
-                    if (error != "Session closed" && error != "")
-                        Error = error;
+                    if (!encoder.IsDisposed)
+                        m_Error = encoder.Error;
                     return;
                 }
-                if (result == -2)
+                if (result != PacketResult.Ready)
                     continue;
-                long captured;
-                lock (m_Times)
-                {
-                    m_Times.TryGetValue(info.FrameId, out var times);
-                    captured = times.CapturedUs;
-                    times.EncodedUs = info.EncodedUs;
-                    m_Times[info.FrameId] = times;
-                }
-                head.Begin(MessageType.VideoFrame).U64(info.FrameId).I64(captured).U8((byte)info.KeyFrame);
-                if (!m_Connection.Send(head.End(info.Size), new ArraySegment<byte>(m_Packet, 0, info.Size)))
+                var captured = Latency.Encoded(packet.FrameId, packet.EncodedUs);
+                if (!m_Connection.Send(head.VideoFrame(packet.FrameId, captured, packet.KeyFrame != 0, packet.Size),
+                        new ArraySegment<byte>(m_Packet, 0, packet.Size)))
                     return;
             }
         }
 
-        /// <summary>Reads confirmations until the phone disconnects. Runs on the connection's thread.</summary>
-        public void ReadLoop()
+        /// <summary>Handles one message of the phone. Call on the connection's thread.</summary>
+        public void Receive(MessageType type, WireReader payload)
         {
-            while (true)
+            switch (type)
             {
-                var payload = new WireReader(m_Connection.Read(out var type));
-                switch (type)
-                {
-                    case MessageType.VideoReceived:
-                        OnReceived(payload.U64(), m_Clock.PhoneToLocal(payload.I64()));
-                        break;
-                    case MessageType.VideoShown:
-                        OnShown(payload.U64(), m_Clock.PhoneToLocal(payload.I64()), m_Clock.PhoneToLocal(payload.I64()));
-                        break;
-                    case MessageType.VideoNeedKeyFrame:
-                        m_Encoder?.RequestKeyFrame();
-                        break;
-                }
+                case MessageType.VideoReceived:
+                    OnReceived(payload.U64(), m_Clock.PhoneToLocal(payload.I64()));
+                    break;
+                case MessageType.VideoShown:
+                    OnShown(payload.U64(), m_Clock.PhoneToLocal(payload.I64()), m_Clock.PhoneToLocal(payload.I64()));
+                    break;
+                case MessageType.VideoNeedKeyFrame:
+                    m_Pipeline?.Encoder.RequestKeyFrame();
+                    break;
             }
         }
 
         void OnReceived(ulong frameId, long receivedUs)
         {
-            FrameTimes times;
-            lock (m_Times)
-            {
-                if (!m_Times.TryGetValue(frameId, out times))
-                    return;
-                times.ReceivedUs = receivedUs;
-                m_Times[frameId] = times;
-                // Frames the phone skipped are never reported as shown.
-                if (frameId > 120)
-                    m_Times.Remove(frameId - 120);
-            }
-            var flow = m_Flow;
-            if (flow != null && flow.Confirmed(frameId, m_Clock.IsReady ? receivedUs - times.EncodedUs : 0))
-                m_Encoder?.SetBitrate(flow.Bitrate);
+            // Unknown frames belong to an earlier pipeline.
+            if (Latency.Received(frameId, receivedUs) is not { } deliveryUs || m_Pipeline is not { } pipeline)
+                return;
+            if (pipeline.Flow.Confirmed(frameId, m_Clock.IsReady ? deliveryUs : 0))
+                pipeline.Encoder.SetBitrate(pipeline.Flow.Bitrate);
         }
 
         void OnShown(ulong frameId, long decodedUs, long shownUs)
         {
-            FrameTimes times;
-            lock (m_Times)
-                if (!m_Times.Remove(frameId, out times))
-                    return;
-            if (m_Clock.IsReady && times.ReceivedUs != 0)
-                Latency.Add(times.CapturedUs, times.EncodedUs, times.ReceivedUs, decodedUs, shownUs);
+            if (m_Clock.IsReady)
+                Latency.Shown(frameId, decodedUs, shownUs);
         }
 
         void Release()
         {
-            m_Encoder?.Dispose();
-            m_Encoder = null;
+            var pipeline = m_Pipeline;
+            m_Pipeline = null;
+            pipeline?.Dispose();
             m_Sender?.Join(1000);
             m_Sender = null;
-            foreach (var texture in new[] { m_Screen, m_Frame })
-            {
-                if (texture == null)
-                    continue;
-                texture.Release();
-                UnityEngine.Object.DestroyImmediate(texture);
-            }
-            m_Screen = m_Frame = null;
         }
 
         /// <summary>Main thread only.</summary>

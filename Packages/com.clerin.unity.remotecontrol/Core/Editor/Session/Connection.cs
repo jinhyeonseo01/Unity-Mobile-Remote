@@ -8,8 +8,6 @@ namespace Clerin.UnityRemote
     /// <summary>One framed socket. Reads on its own thread; writes may come from any thread.</summary>
     sealed class Connection : IDisposable
     {
-        public delegate void MessageHandler(MessageType type, ReadOnlySpan<byte> payload);
-
         readonly Socket m_Socket;
         readonly object m_SendLock = new object();
         readonly byte[] m_Header = new byte[Wire.HeaderSize];
@@ -22,7 +20,7 @@ namespace Clerin.UnityRemote
             m_Socket.NoDelay = true;
         }
 
-        public bool IsOpen => m_Closed == 0;
+        public bool IsOpen => Volatile.Read(ref m_Closed) == 0;
 
         /// <summary>Reads one message. Throws when the peer closed or broke the protocol.</summary>
         public ReadOnlySpan<byte> Read(out MessageType type)
