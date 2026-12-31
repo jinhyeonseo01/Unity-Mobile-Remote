@@ -2,11 +2,14 @@ package com.clerin.unity.remote
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.EOFException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** The same byte strings are checked by the package's ProtocolTests.cs. */
 class ProtocolTest {
@@ -24,6 +27,38 @@ class ProtocolTest {
         hex("0807060504030201 01 03 02 0000803e 0000403f 0000003f 0ad7233c"),
         payload(Message(Protocol.TOUCH).i64(0x0102030405060708).u8(1).u8(3).u8(2).f32(0.25f).f32(0.75f).f32(0.5f).f32(0.01f)),
     )
+
+    @Test
+    fun textBytesMatchTheEditor() = assertArrayEquals(
+        hex("070000000300000001020000000400ed959c61"),
+        payload(Message(Protocol.TEXT).i32(7).i32(3).u8(1).i32(2).str("한a")),
+    )
+
+    @Test
+    fun environmentBytesMatchTheEditor() =
+        assertArrayEquals(hex("05006b6f2d4b5202"), payload(Message(Protocol.ENVIRONMENT).str("ko-KR").u8(2)))
+
+    private fun body(text: String) = ByteBuffer.wrap(hex(text)).order(ByteOrder.LITTLE_ENDIAN)
+
+    @Test
+    fun stateBytesMatchTheEditor() {
+        val state = RemoteClient.readState(body("010502040044656d6f0000"))
+        assertEquals(PlayState.PLAYING, state.play)
+        assertEquals(5, state.orientations)
+        assertTrue(state.viewHidden && !state.insideSafeArea)
+        assertEquals("Demo", state.project)
+        assertEquals("", state.error)
+    }
+
+    @Test
+    fun keyboardBytesMatchTheEditor() {
+        val field = RemoteClient.readField(body("0107000000030000000401140000000400ed959c6104004e616d65"))!!
+        assertEquals(listOf(7, 3, 4, 20), listOf(field.id, field.revision, field.type, field.limit))
+        assertTrue(field.multiline && !field.secure)
+        assertEquals("한a", field.text)
+        assertEquals("Name", field.placeholder)
+        assertNull(RemoteClient.readField(body("00 07000000")))
+    }
 
     @Test
     fun readerSplitsMessagesAndGrows() {

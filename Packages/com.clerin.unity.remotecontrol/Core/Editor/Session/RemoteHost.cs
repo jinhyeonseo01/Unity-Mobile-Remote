@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading;
+using Unity.Multiplayer.PlayMode;
 using Clerin.UnityRemote.PlayMode;
 using UnityEditor;
 using UnityEngine;
@@ -21,6 +22,7 @@ namespace Clerin.UnityRemote
         internal const string NoPhoneKey = "Clerin.UnityRemote.NoPhone";
         const long k_SilenceUs = 3_000_000;
         const int k_HeartbeatMs = 250;
+        const long k_HiddenUs = 700_000;
         const long k_TunnelCheckUs = 3_000_000;
 
         static RemoteServer s_Server;
@@ -36,6 +38,7 @@ namespace Clerin.UnityRemote
         static Connection s_PendingVideo;
         static DeviceInfo s_Device;
         static bool s_DeviceChanged;
+        static volatile PhoneEnvironment s_Environment;
         static bool s_StateDirty;
         static long s_LastHeardUs;
         static ManualResetEventSlim s_VideoAttached = new ManualResetEventSlim();
@@ -45,12 +48,19 @@ namespace Clerin.UnityRemote
         static int s_CapturedFrame;
         static int s_SeenFrame;
         static RemotePlayState s_SentState;
-        static RemoteOrientation s_SentOrientation;
+        static RemoteOrientations s_SentOrientations;
+        static RemoteStateFlags s_SentFlags;
+        static string s_SentError;
+        static readonly PhoneKeyboard s_Keyboard = new PhoneKeyboard();
+        /// <summary>Set by the connection when the app went to the background.</summary>
+        static volatile bool s_AppLeft;
+        static long s_LastRenderUs;
         static uint s_SentSensors;
 
         static RemoteHost()
         {
-            if (AssetDatabase.IsAssetImportWorkerProcess() || Application.isBatchMode)
+            // Virtual players of Multiplayer Play Mode are editors too; the phone belongs to the main one.
+            if (AssetDatabase.IsAssetImportWorkerProcess() || Application.isBatchMode || !CurrentPlayer.IsMainEditor)
                 return;
             AssemblyReloadEvents.beforeAssemblyReload += () => Stop(false);
             EditorApplication.quitting += () => Stop(true);
@@ -174,6 +184,7 @@ namespace Clerin.UnityRemote
                 s_Control?.Dispose();
                 s_Control = connection;
                 s_ClientId = client.Hello.ClientId;
+                s_AppLeft = false;
                 s_Clock = new ClockSync();
                 s_Device = null;
                 s_StateDirty = true;
@@ -213,6 +224,18 @@ namespace Clerin.UnityRemote
                             break;
                         case MessageType.Sensor:
                             s_Input?.Enqueue(SensorSample.Read(payload));
+                            break;
+                        case MessageType.Key:
+                            s_Input?.Enqueue((RemoteKey)payload.U8());
+                            break;
+                        case MessageType.Text:
+                            s_Keyboard.Receive(TextInput.Read(payload));
+                            break;
+                        case MessageType.Environment:
+                            s_Environment = PhoneEnvironment.Read(payload);
+                            break;
+                        case MessageType.AppState:
+                            s_AppLeft = payload.U8() != 0;
                             break;
                     }
                 }
@@ -263,12 +286,16 @@ namespace Clerin.UnityRemote
                     FrameHook.FrameRendered += OnFrameRendered;
                     FrameHook.Install();
                     s_DeviceChanged = true;
+                    s_AppLeft = false;
                     // Another editor may have taken over the phone's tunnel meanwhile.
                     if (!IsConnected && s_Phone != null)
                         ThreadPool.QueueUserWorkItem(_ => s_Phone?.OpenTunnel());
                     break;
                 case PlayModeStateChange.ExitingPlayMode:
                     EndPlay();
+                    break;
+                case PlayModeStateChange.EnteredEditMode:
+                    PhoneView.Restore();
                     break;
             }
         }
@@ -277,6 +304,9 @@ namespace Clerin.UnityRemote
         {
             FrameHook.FrameRendered -= OnFrameRendered;
             FrameHook.Uninstall();
+            s_Keyboard.Hide(s_Control);
+            AppSwitch.Forget();
+            s_AppLeft = false;
             CloseInput();
             CloseVideo();
         }
@@ -310,7 +340,16 @@ namespace Clerin.UnityRemote
         {
             if (!EditorApplication.isPlaying)
                 return;
-            var connected = s_Control != null;
+            var control = s_Control;
+            var connected = control != null;
+            if (s_AppLeft)
+                AppSwitch.Leave();
+            else if (connected)
+                AppSwitch.Return();
+            if (connected && !EditorApplication.isPaused)
+                s_Keyboard.Update(control);
+            if (s_Input != null && s_Input.HasSensors != RemoteSettings.Sensors && s_Input.CanClose)
+                CloseInput();
             if (connected && s_Input == null)
                 s_Input = new RemoteInput(s_Clock);
             else if (!connected && s_Input != null && s_Input.CanClose)
@@ -334,39 +373,44 @@ namespace Clerin.UnityRemote
                 s_Video = new VideoStream(pending, s_Clock, RemoteSettings.MaxBitrate);
                 s_VideoAttached.Set();
             }
-            if (device != null && RemoteSettings.MatchResolution)
-                PlayModeWindow.SetCustomRenderingResolution((uint)device.Width, (uint)device.Height, "Unity Remote");
+            if (device != null)
+                PhoneView.Apply(device);
+            PhoneView.Update(s_Environment);
             if (EditorApplication.isPaused)
                 CaptureStep();
         }
+
+        /// <summary>Another tab covers the game, so Unity does not render it.</summary>
+        public static bool ViewHidden { get; private set; }
+
+        /// <summary>Call after changing how the editor should show the phone.</summary>
+        public static void RefreshView() => s_DeviceChanged = true;
 
         static void SendState(Connection control)
         {
             var state = !EditorApplication.isPlaying ? RemotePlayState.Editing
                 : EditorApplication.isPaused ? RemotePlayState.Paused : RemotePlayState.Playing;
-            var orientation = PlayerSettings.defaultInterfaceOrientation switch
-            {
-                UIOrientation.Portrait or UIOrientation.PortraitUpsideDown => RemoteOrientation.Portrait,
-                UIOrientation.LandscapeLeft or UIOrientation.LandscapeRight => RemoteOrientation.Landscape,
-                _ => AutoOrientation(),
-            };
+            var orientations = PhoneView.Orientations;
+            var flags = PlayerSettings.Android.renderOutsideSafeArea ? 0 : RemoteStateFlags.InsideSafeArea;
+            // Frames that pass without a picture. After a stall or pause the first picture is only a frame away.
+            if (state != RemotePlayState.Playing)
+                s_LastRenderUs = ClockSync.NowUs();
+            else if (ClockSync.NowUs() - s_LastRenderUs > k_HiddenUs && Time.frameCount - s_CapturedFrame > 5)
+                flags |= RemoteStateFlags.ViewHidden;
+            ViewHidden = (flags & RemoteStateFlags.ViewHidden) != 0;
+            var error = s_Video?.Error;
             var sensors = s_Input?.EnabledSensors ?? 0;
-            if (s_StateDirty || state != s_SentState || orientation != s_SentOrientation)
-                control.Send(new WireWriter().Begin(MessageType.State).U8((byte)state).U8((byte)orientation)
-                    .Str(PlayerSettings.productName).Str(s_Video?.Error).End());
+            if (s_StateDirty || state != s_SentState || orientations != s_SentOrientations || flags != s_SentFlags || error != s_SentError)
+                control.Send(new WireWriter().Begin(MessageType.State).U8((byte)state).U8((byte)orientations).U8((byte)flags)
+                    .Str(PlayerSettings.productName).Str(error).End());
             if (s_StateDirty || sensors != s_SentSensors)
                 control.Send(new WireWriter().Begin(MessageType.SensorRequest).U32(sensors).End());
             s_StateDirty = false;
             s_SentState = state;
-            s_SentOrientation = orientation;
+            s_SentOrientations = orientations;
+            s_SentFlags = flags;
+            s_SentError = error;
             s_SentSensors = sensors;
-        }
-
-        static RemoteOrientation AutoOrientation()
-        {
-            var portrait = PlayerSettings.allowedAutorotateToPortrait || PlayerSettings.allowedAutorotateToPortraitUpsideDown;
-            var landscape = PlayerSettings.allowedAutorotateToLandscapeLeft || PlayerSettings.allowedAutorotateToLandscapeRight;
-            return portrait == landscape ? RemoteOrientation.Any : portrait ? RemoteOrientation.Portrait : RemoteOrientation.Landscape;
         }
 
         // One update after the step, so the view has certainly been drawn.
@@ -384,7 +428,9 @@ namespace Clerin.UnityRemote
         static void OnFrameRendered()
         {
             s_CapturedFrame = Time.frameCount;
+            s_LastRenderUs = ClockSync.NowUs();
             s_Input?.FrameRendered();
+            PhoneView.FrameRendered();
             s_Video?.Capture();
         }
     }

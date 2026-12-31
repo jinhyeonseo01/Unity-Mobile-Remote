@@ -8,6 +8,7 @@
     <string name="starting">Starting video…</string>
     <string name="paused">Paused</string>
     <string name="editor_busy">The editor is busy…</string>
+    <string name="view_hidden">The game is covered by another tab in the editor.</string>
     <string name="app_outdated">Update this app</string>
     <string name="app_outdated_detail">Open Window &gt; Unity Remote in the editor and press Update app.</string>
     <string name="editor_outdated">Update the Unity package</string>

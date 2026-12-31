@@ -20,6 +20,8 @@ namespace Clerin.UnityRemote
         public const ushort MinProtocol = 1;
         public const int HeaderSize = 6;
         public const int MaxControlPayload = 64 * 1024;
+        /// <summary>Longest text of an input field that can be edited on the phone, in bytes.</summary>
+        public const int MaxText = 32 * 1024;
 
         /// <summary>
         /// Unix socket the app connects to on the phone; adb forwards it to the editor. A TCP port would work too,
@@ -42,6 +44,9 @@ namespace Clerin.UnityRemote
         Sensor = 12,
         Key = 13,
         Pong = 14,
+        Text = 15,
+        AppState = 16,
+        Environment = 17,
 
         // Phone to editor, video socket.
         VideoReceived = 20,
@@ -52,6 +57,7 @@ namespace Clerin.UnityRemote
         Ping = 40,
         State = 41,
         SensorRequest = 42,
+        Keyboard = 43,
 
         // Editor to phone, video socket.
         VideoConfig = 50,
@@ -104,10 +110,13 @@ namespace Clerin.UnityRemote
         public WireWriter I64(long value) => U64((ulong)value);
         public WireWriter F32(float value) => I32(BitConverter.SingleToInt32Bits(value));
 
-        public WireWriter Str(string value)
+        public WireWriter Str(string value, int maxBytes = 1024)
         {
             var bytes = Encoding.UTF8.GetBytes(value ?? "");
-            var count = Math.Min(bytes.Length, 1024);
+            var count = Math.Min(bytes.Length, maxBytes);
+            // Never cut a character in half.
+            while (count < bytes.Length && (bytes[count] & 0xC0) == 0x80)
+                count--;
             U16((ushort)count);
             Reserve(count);
             Array.Copy(bytes, 0, m_Buffer, m_Length, count);

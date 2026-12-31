@@ -47,6 +47,49 @@ namespace Clerin.UnityRemote.Tests
         }
 
         [Test]
+        public void TextBytesMatchTheApp()
+        {
+            var text = TextInput.Read(new WireReader(Hex("070000000300000001020000000400ed959c61")));
+            Assert.AreEqual((7u, 3u, TextInputStatus.Done, 2, "한a"), (text.Field, text.Revision, text.Status, text.Caret, text.Text));
+        }
+
+        [Test]
+        public void EnvironmentBytesMatchTheApp()
+        {
+            var environment = PhoneEnvironment.Read(new WireReader(Hex("05006b6f2d4b5202")));
+            Assert.AreEqual(SystemLanguage.Korean, environment.Language);
+            Assert.AreEqual(NetworkReachability.ReachableViaLocalAreaNetwork, environment.Network);
+        }
+
+        [TestCase("en-US", ExpectedResult = SystemLanguage.English)]
+        [TestCase("zh-Hant-TW", ExpectedResult = SystemLanguage.ChineseTraditional)]
+        [TestCase("zh-HK", ExpectedResult = SystemLanguage.ChineseTraditional)]
+        [TestCase("zh-CN", ExpectedResult = SystemLanguage.ChineseSimplified)]
+        [TestCase("nb-NO", ExpectedResult = SystemLanguage.Norwegian)]
+        [TestCase("fil-PH", ExpectedResult = SystemLanguage.Unknown)]
+        [TestCase("", ExpectedResult = SystemLanguage.Unknown)]
+        public SystemLanguage LocalesBecomeUnityLanguages(string locale) => new PhoneEnvironment { Locale = locale }.Language;
+
+        [Test]
+        public void StateAndKeyboardBytesMatchTheApp()
+        {
+            var state = new WireWriter().Begin(MessageType.State).U8((byte)RemotePlayState.Playing)
+                .U8((byte)(RemoteOrientations.Portrait | RemoteOrientations.LandscapeLeft)).U8((byte)RemoteStateFlags.ViewHidden)
+                .Str("Demo").Str(null).End();
+            Assert.AreEqual("010502040044656d6f0000", Hex(state.Slice(Wire.HeaderSize)));
+            var keyboard = new WireWriter().Begin(MessageType.Keyboard).U8(1).U32(7).U32(3).U8((byte)TouchScreenKeyboardType.NumberPad).U8(1)
+                .I32(20).Str("한a", Wire.MaxText).Str("Name").End();
+            Assert.AreEqual("0107000000030000000401140000000400ed959c6104004e616d65", Hex(keyboard.Slice(Wire.HeaderSize)));
+        }
+
+        [Test]
+        public void LongTextIsCutBetweenCharacters()
+        {
+            var message = new WireWriter().Begin(MessageType.Text).Str("한한", 5).End();
+            Assert.AreEqual("한", new WireReader(message.Slice(Wire.HeaderSize)).Str());
+        }
+
+        [Test]
         public void HeaderCarriesTypeAndLengthIncludingTrailingBytes()
         {
             var message = new WireWriter(4).Begin(MessageType.VideoFrame).U64(1).I64(2).U8(1).End(1000);

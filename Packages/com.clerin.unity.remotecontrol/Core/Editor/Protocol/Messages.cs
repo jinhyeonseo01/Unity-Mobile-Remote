@@ -1,3 +1,6 @@
+using System;
+using System.Globalization;
+using System.Linq;
 using UnityEngine;
 
 namespace Clerin.UnityRemote
@@ -8,7 +11,64 @@ namespace Clerin.UnityRemote
 
     enum RemotePlayState : byte { Editing = 0, Playing = 1, Paused = 2 }
 
-    enum RemoteOrientation : byte { Any = 0, Portrait = 1, Landscape = 2 }
+    [Flags]
+    enum RemoteOrientations : byte { Portrait = 1, PortraitUpsideDown = 2, LandscapeLeft = 4, LandscapeRight = 8 }
+
+    [Flags]
+    enum RemoteStateFlags : byte
+    {
+        /// <summary>The game does not draw beside the camera cutout.</summary>
+        InsideSafeArea = 1,
+        /// <summary>Another tab covers the game in the editor, so Unity does not render it.</summary>
+        ViewHidden = 2,
+    }
+
+    enum RemoteKey : byte { Back = 1 }
+
+    /// <summary>Settings of the phone that a game can ask for and that may change while it runs.</summary>
+    sealed class PhoneEnvironment
+    {
+        public string Locale;
+        public NetworkReachability Network;
+
+        public static PhoneEnvironment Read(WireReader r) => new PhoneEnvironment
+        {
+            Locale = r.Str(),
+            Network = (NetworkReachability)Mathf.Clamp(r.U8(), 0, 2),
+        };
+
+        /// <summary>What Application.systemLanguage would return on the phone.</summary>
+        public SystemLanguage Language
+        {
+            get
+            {
+                var parts = (Locale ?? "").Split('-');
+                switch (parts[0])
+                {
+                    case "zh":
+                        var traditional = parts.Contains("Hant") || !parts.Contains("Hans") && parts.Any(p => p is "TW" or "HK" or "MO");
+                        return traditional ? SystemLanguage.ChineseTraditional : SystemLanguage.ChineseSimplified;
+                    case "nb" or "nn" or "no":
+                        return SystemLanguage.Norwegian;
+                    case "in":
+                        return SystemLanguage.Indonesian;
+                    case "iw":
+                        return SystemLanguage.Hebrew;
+                    case "":
+                        return SystemLanguage.Unknown;
+                }
+                try
+                {
+                    var name = CultureInfo.GetCultureInfo(parts[0]).EnglishName;
+                    return Enum.TryParse<SystemLanguage>(name, out var language) ? language : SystemLanguage.Unknown;
+                }
+                catch (CultureNotFoundException)
+                {
+                    return SystemLanguage.Unknown;
+                }
+            }
+        }
+    }
 
     enum RemoteTouchPhase : byte { Began = 1, Moved = 2, Ended = 3, Canceled = 4 }
 
@@ -57,7 +117,7 @@ namespace Clerin.UnityRemote
         public int Height;
         public float Dpi;
         public float RefreshRate;
-        /// <summary>Clockwise quarter turns from the device's natural orientation.</summary>
+        /// <summary>How the phone is held: 0 portrait, 1 landscape left, 2 upside down, 3 landscape right.</summary>
         public int Rotation;
         /// <summary>Distances from each edge that camera cutouts cover, in pixels.</summary>
         public int InsetLeft, InsetTop, InsetRight, InsetBottom;
@@ -74,7 +134,7 @@ namespace Clerin.UnityRemote
                 Height = r.I32(),
                 Dpi = r.F32(),
                 RefreshRate = r.F32(),
-                Rotation = r.U8(),
+                Rotation = r.U8() & 3,
                 InsetLeft = r.I32(),
                 InsetTop = r.I32(),
                 InsetRight = r.I32(),

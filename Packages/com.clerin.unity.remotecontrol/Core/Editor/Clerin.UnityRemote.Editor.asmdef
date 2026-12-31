@@ -1,7 +1,7 @@
 {
   "name": "Clerin.UnityRemote.Editor",
   "rootNamespace": "Clerin.UnityRemote",
-  "references": ["Clerin.UnityRemote.PlayMode", "Unity.InputSystem"],
+  "references": ["Clerin.UnityRemote.PlayMode", "Unity.InputSystem", "UnityEngine.UI", "Unity.TextMeshPro"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": true,
@@ -9,6 +9,6 @@
   "precompiledReferences": [],
   "autoReferenced": false,
   "defineConstraints": [],
-  "versionDefines": [],
+  "versionDefines": [{ "name": "com.unity.ugui", "expression": "2.0.0", "define": "UNITY_REMOTE_UGUI" }],
   "noEngineReferences": false
 }

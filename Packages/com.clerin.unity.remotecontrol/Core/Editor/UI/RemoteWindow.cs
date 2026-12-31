@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using UnityEditor;
@@ -11,12 +12,13 @@ namespace Clerin.UnityRemote
     sealed class RemoteWindow : EditorWindow
     {
         Label m_Title, m_Detail, m_Stats;
+        HelpBox m_Hint;
         Button m_Action;
         Task m_Install;
         string m_InstallError;
 
         [MenuItem("Window/Unity Remote")]
-        static void Open() => GetWindow<RemoteWindow>("Unity Remote").minSize = new Vector2(260, 180);
+        public static void Open() => GetWindow<RemoteWindow>("Unity Remote").minSize = new Vector2(260, 320);
 
         static string ApkPath
         {
@@ -35,18 +37,63 @@ namespace Clerin.UnityRemote
             m_Detail = new Label { style = { marginTop = 4, whiteSpace = WhiteSpace.Normal } };
             m_Action = new Button(OnAction) { style = { height = 32, marginTop = 10, marginLeft = 0, marginRight = 0 } };
             m_Stats = new Label { style = { marginTop = 10, whiteSpace = WhiteSpace.Normal } };
-            var quality = new EnumField("Video quality", RemoteSettings.Quality) { style = { marginTop = 12 } };
+            m_Hint = new HelpBox("", HelpBoxMessageType.Info) { style = { marginTop = 10, marginLeft = 0, marginRight = 0 } };
+            var quality = new EnumField("Video quality", RemoteSettings.Quality)
+            {
+                tooltip = "Lower it if the picture stutters. Applies from the next Play.",
+                style = { marginTop = 12 },
+            };
             quality.RegisterValueChangedCallback(e => RemoteSettings.Quality = (VideoQuality)e.newValue);
-            var match = new Toggle("Match phone resolution") { value = RemoteSettings.MatchResolution };
-            match.RegisterValueChangedCallback(e => RemoteSettings.MatchResolution = e.newValue);
+            var view = new EnumField("Show phone in", RemoteSettings.View)
+            {
+                tooltip = "The Device Simulator also gives the game the phone's safe area, orientation, model and language. " +
+                    "The Game view only takes its resolution.",
+            };
+            view.RegisterValueChangedCallback(e =>
+            {
+                RemoteSettings.View = (RemoteView)e.newValue;
+                RemoteHost.RefreshView();
+            });
             root.Add(m_Title);
             root.Add(m_Detail);
             root.Add(m_Action);
             root.Add(m_Stats);
+            root.Add(m_Hint);
             root.Add(quality);
-            root.Add(match);
+            root.Add(view);
+            root.Add(Setting("Phone sensors", "Accelerometer, gyroscope, gravity, linear acceleration and attitude.",
+                RemoteSettings.Sensors, v => RemoteSettings.Sensors = v));
+            root.Add(Setting("Pause with app", "Leaving the app on the phone pauses the game and calls OnApplicationPause, like on Android.",
+                RemoteSettings.PauseWithApp, v => RemoteSettings.PauseWithApp = v));
+            root.Add(Setting("Android quality level", "Play with the quality level Android builds start with. Applies from the next Play.",
+                RemoteSettings.MatchQuality, v => RemoteSettings.MatchQuality = v));
             root.schedule.Execute(Refresh).Every(250);
             Refresh();
+        }
+
+        static Toggle Setting(string label, string tooltip, bool value, Action<bool> changed)
+        {
+            var toggle = new Toggle(label) { value = value, tooltip = tooltip };
+            toggle.RegisterValueChangedCallback(e => changed(e.newValue));
+            return toggle;
+        }
+
+        /// <summary>The most important thing that keeps the game from looking or behaving as on the phone.</summary>
+        static string Hint
+        {
+            get
+            {
+                if (RemoteHost.Status < RemoteStatus.Connected)
+                    return null;
+                if (RemoteHost.ViewHidden)
+                    return "Another tab covers the game, so Unity does not render it. Bring the Simulator or Game tab to the front.";
+                if (RemoteSettings.View == RemoteView.DeviceSimulator && PhoneView.SimulatorError != null)
+                    return "This Unity version's Device Simulator cannot be controlled; using the Game view. " + PhoneView.SimulatorError;
+                if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                    return "The build target is not Android, so UNITY_ANDROID code and Android texture formats are not in use" +
+                        (RemoteSettings.MatchQuality && PhoneView.AndroidQuality < 0 ? ", and this project leaves its Android quality level out of the current target." : ".");
+                return null;
+            }
         }
 
         void Refresh()
@@ -71,6 +118,10 @@ namespace Clerin.UnityRemote
             m_Detail.text = RemoteHost.Video?.Error ?? detail;
             m_Action.text = action ?? "";
             m_Action.style.display = action == null ? DisplayStyle.None : DisplayStyle.Flex;
+
+            var hint = Hint;
+            m_Hint.text = hint ?? "";
+            m_Hint.style.display = hint == null ? DisplayStyle.None : DisplayStyle.Flex;
 
             var video = RemoteHost.Video;
             var report = video?.Latency.Report() ?? default;

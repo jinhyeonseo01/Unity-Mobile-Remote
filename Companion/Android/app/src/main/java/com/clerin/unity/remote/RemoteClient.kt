@@ -6,9 +6,14 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import java.io.IOException
+import java.nio.ByteBuffer
 import kotlin.random.Random
 
-enum class Orientation { ANY, PORTRAIT, LANDSCAPE }
+/** What the editor says about the game. */
+class GameState(val play: PlayState, val orientations: Int, private val flags: Int, val project: String, val error: String) {
+    val insideSafeArea get() = flags and 1 != 0
+    val viewHidden get() = flags and 2 != 0
+}
 
 enum class PlayState { EDITING, PLAYING, PAUSED }
 
@@ -21,9 +26,12 @@ class RemoteClient(private val listener: Listener) {
     interface Listener {
         /** Sent on every connection and again through [sendDeviceInfo]. */
         fun deviceInfo(): Message
+        fun environment(): Message
         fun disconnected()
         fun incompatible(appOutdated: Boolean)
-        fun state(state: PlayState, orientation: Orientation, project: String)
+        fun state(state: GameState)
+        /** Null when no text field has focus. */
+        fun keyboard(field: GameField?)
         fun sensors(mask: Int)
         fun videoSize(width: Int, height: Int)
         fun videoFrame(frameId: Long, captureUs: Long, keyFrame: Boolean, data: ByteArray, offset: Int, size: Int)
@@ -99,6 +107,7 @@ class RemoteClient(private val listener: Listener) {
             lastPingUs = nowUs()
             link.setTimeout(SILENCE_MS)
             link.send(listener.deviceInfo())
+            link.send(listener.environment())
             val videoThread = Thread({ runVideo(link) }, "video")
             videoThread.start()
             try {
@@ -111,18 +120,15 @@ class RemoteClient(private val listener: Listener) {
                             lastPingUs = nowUs()
                             stalledMs = if (body.remaining() >= 4) body.getInt() else 0
                         }
-                        Protocol.STATE -> listener.state(
-                            PlayState.entries.getOrElse(body.u8()) { PlayState.EDITING },
-                            Orientation.entries.getOrElse(body.u8()) { Orientation.ANY },
-                            body.str(),
-                        )
+                        Protocol.STATE -> listener.state(readState(body))
+                        Protocol.KEYBOARD -> listener.keyboard(readField(body))
                         Protocol.SENSOR_REQUEST -> listener.sensors(body.getInt())
                     }
                 }
             } finally {
                 link.close()
                 video?.close()
-                videoThread.join()
+                joinFully(videoThread)
                 listener.sensors(0)
             }
         }
@@ -230,12 +236,35 @@ class RemoteClient(private val listener: Listener) {
     }
 
     companion object {
+        fun readState(body: ByteBuffer) =
+            GameState(PlayState.entries.getOrElse(body.u8()) { PlayState.EDITING }, body.u8(), body.u8(), body.str(), body.str())
+
+        fun readField(body: ByteBuffer): GameField? {
+            val visible = body.u8() != 0
+            val id = body.getInt()
+            if (!visible) return null
+            val revision = body.getInt()
+            val type = body.u8()
+            val flags = body.u8()
+            return GameField(id, revision, type, flags and 1 != 0, flags and 2 != 0, body.getInt(), body.str(), body.str())
+        }
+
         private const val HANDSHAKE_MS = 3000
         private const val SILENCE_MS = 15000
         private const val RETRY_MS = 400L
         private const val VIDEO_RETRY_MS = 200L
 
         fun nowUs() = System.nanoTime() / 1000
+
+        /** [stop] interrupts to end a sleep; it can arrive here too, but the thread is about to finish anyway. */
+        private fun joinFully(thread: Thread) {
+            while (thread.isAlive) {
+                try {
+                    thread.join()
+                } catch (_: InterruptedException) {
+                }
+            }
+        }
 
         private fun sleepQuietly(ms: Long) = try {
             Thread.sleep(ms)

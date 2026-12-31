@@ -23,13 +23,20 @@ object Protocol {
     const val DEVICE_INFO = 10
     const val TOUCH = 11
     const val SENSOR = 12
+    const val KEY = 13
     const val PONG = 14
+    const val TEXT = 15
+    const val APP_STATE = 16
+    const val ENVIRONMENT = 17
     const val VIDEO_RECEIVED = 20
     const val VIDEO_SHOWN = 21
     const val VIDEO_NEED_KEY_FRAME = 22
     const val PING = 40
     const val STATE = 41
     const val SENSOR_REQUEST = 42
+    const val KEYBOARD = 43
+
+    const val KEY_BACK = 1
     const val VIDEO_CONFIG = 50
     const val VIDEO_FRAME = 51
 

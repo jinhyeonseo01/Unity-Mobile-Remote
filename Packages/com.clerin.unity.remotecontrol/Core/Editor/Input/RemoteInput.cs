@@ -22,12 +22,15 @@ namespace Clerin.UnityRemote
         readonly ConcurrentQueue<SensorSample> m_Sensors = new ConcurrentQueue<SensorSample>();
         readonly List<RemoteTouch> m_Frame = new List<RemoteTouch>();
         readonly Dictionary<byte, (int id, Vector2 start)> m_Active = new Dictionary<byte, (int, Vector2)>();
+        readonly ConcurrentQueue<RemoteKey> m_Keys = new ConcurrentQueue<RemoteKey>();
         readonly InputDevice[] m_SensorDevices = new InputDevice[5];
 
         readonly InputSettings m_UserSettings;
         readonly InputSettings m_SessionSettings;
         readonly bool m_UserRunInBackground;
         readonly Touchscreen m_Touchscreen;
+        Keyboard m_Keyboard;
+        bool m_KeyDown;
         int m_NextTouchId = 1;
         int m_LastFrame = -1;
         int m_LastTouchFrame = -1;
@@ -53,11 +56,14 @@ namespace Clerin.UnityRemote
             Application.runInBackground = true;
 
             m_Touchscreen = Add<Touchscreen>();
-            m_SensorDevices[(int)RemoteSensor.Accelerometer] = Add<Accelerometer>();
-            m_SensorDevices[(int)RemoteSensor.Gyroscope] = Add<Gyroscope>();
-            m_SensorDevices[(int)RemoteSensor.Gravity] = Add<GravitySensor>();
-            m_SensorDevices[(int)RemoteSensor.LinearAcceleration] = Add<LinearAccelerationSensor>();
-            m_SensorDevices[(int)RemoteSensor.Attitude] = Add<AttitudeSensor>();
+            if (RemoteSettings.Sensors)
+            {
+                m_SensorDevices[(int)RemoteSensor.Accelerometer] = Add<Accelerometer>();
+                m_SensorDevices[(int)RemoteSensor.Gyroscope] = Add<Gyroscope>();
+                m_SensorDevices[(int)RemoteSensor.Gravity] = Add<GravitySensor>();
+                m_SensorDevices[(int)RemoteSensor.LinearAcceleration] = Add<LinearAccelerationSensor>();
+                m_SensorDevices[(int)RemoteSensor.Attitude] = Add<AttitudeSensor>();
+            }
 
             InputSystem.onEvent += OnEvent;
             InputSystem.onBeforeUpdate += OnBeforeUpdate;
@@ -79,6 +85,8 @@ namespace Clerin.UnityRemote
             return device;
         }
 
+        public bool HasSensors => m_SensorDevices[0] != null;
+
         /// <summary>Bit per <see cref="RemoteSensor"/> the game has enabled.</summary>
         public uint EnabledSensors
         {
@@ -86,7 +94,7 @@ namespace Clerin.UnityRemote
             {
                 uint mask = 0;
                 for (var i = 0; i < m_SensorDevices.Length; i++)
-                    if (m_SensorDevices[i].added && m_SensorDevices[i].enabled)
+                    if (m_SensorDevices[i] is { added: true, enabled: true })
                         mask |= 1u << i;
                 return mask;
             }
@@ -107,6 +115,8 @@ namespace Clerin.UnityRemote
 
         public void Enqueue(in RemoteTouch touch) => m_Touches.Enqueue(touch);
 
+        public void Enqueue(RemoteKey key) => m_Keys.Enqueue(key);
+
         public void Enqueue(in SensorSample sample)
         {
             if ((int)sample.Sensor < m_SensorDevices.Length && m_Sensors.Count < 256)
@@ -119,7 +129,7 @@ namespace Clerin.UnityRemote
         // Keeps the usual rule for the PC's own mouse and keyboard: they reach the game only with Game view focus.
         void OnEvent(InputEventPtr eventPtr, InputDevice device)
         {
-            if (!Application.isFocused && device is Pointer or Keyboard && device != m_Touchscreen && !device.remote)
+            if (!Application.isFocused && device is Pointer or Keyboard && device != m_Touchscreen && device != m_Keyboard && !device.remote)
                 eventPtr.handled = true;
         }
 
@@ -146,9 +156,27 @@ namespace Clerin.UnityRemote
                     m_LastTouchFrame = m_LastFrame;
                 foreach (var touch in m_Frame)
                     Queue(touch);
+                UpdateKeys();
             }
             while (m_Sensors.TryDequeue(out var sample))
                 Queue(sample);
+        }
+
+        // Android's back button is the Escape key in Unity. Held for one frame, released in the next.
+        void UpdateKeys()
+        {
+            if (m_KeyDown)
+            {
+                m_KeyDown = false;
+                InputSystem.QueueStateEvent(m_Keyboard, new KeyboardState());
+            }
+            else if (m_Keys.TryDequeue(out var key) && key == RemoteKey.Back)
+            {
+                // Added on first use: a new keyboard becomes Keyboard.current in place of the PC's.
+                m_Keyboard ??= Add<Keyboard>();
+                m_KeyDown = true;
+                InputSystem.QueueStateEvent(m_Keyboard, new KeyboardState(Key.Escape));
+            }
         }
 
         double EventTime(long phoneTimeUs)
@@ -194,7 +222,7 @@ namespace Clerin.UnityRemote
         void Queue(in SensorSample sample)
         {
             var device = m_SensorDevices[(int)sample.Sensor];
-            if (!device.added || !device.enabled)
+            if (device is not { added: true, enabled: true })
                 return;
             var v = sample.Value;
             var time = EventTime(sample.PhoneTimeUs);
@@ -226,8 +254,10 @@ namespace Clerin.UnityRemote
             if (m_Touchscreen.added)
                 InputSystem.RemoveDevice(m_Touchscreen);
             foreach (var device in m_SensorDevices)
-                if (device.added)
+                if (device is { added: true })
                     InputSystem.RemoveDevice(device);
+            if (m_Keyboard is { added: true })
+                InputSystem.RemoveDevice(m_Keyboard);
             // This also destroys the session's copy. If the game replaced the settings meanwhile, leave them alone.
             if (InputSystem.settings == m_SessionSettings)
                 InputSystem.settings = m_UserSettings;
