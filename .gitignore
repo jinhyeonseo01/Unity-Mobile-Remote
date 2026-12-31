@@ -54,6 +54,7 @@ ExportedObj/
 
 # Build artifacts
 *.apk
+!/Packages/com.clerin.unity.remotecontrol/Companion~/UnityRemote.apk
 *.aab
 *.unitypackage
 *.app
@@ -71,35 +72,14 @@ Desktop.ini
 .codex/
 ProfilerCaptures/
 
-# Android companion app generated outputs
-.gradle-local/
-.gradle-local/unity-remotecontrol-android/
-.g/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/.g/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/.gradle/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/.gradle-user-home/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/.gradle-user-home*/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/gradle/wrapper/dists/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/**/build/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/**/build.meta
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/local.properties
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/local.properties.meta
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs.meta
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/runtime/
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/runtime.meta
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/webrtc-android-*.aar
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/webrtc-android-*.aar.meta
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/webrtc-android-*.aar.sha256
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/webrtc-android-*.aar.sha256.meta
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/**/*.part
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/**/*.lck
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/libs/**/*.tmp
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/src/main/res/*.meta
-Packages/com.clerin.unity.remotecontrol/CompanionApps~/Android/UnityRemoteCompanion/app/src/main/res/**/*.meta
-
 # Android signing / local secrets
 *.keystore
 *.jks
 
 .agents/
 *.log
+
+# Native build output
+/Native/**/build/
+/Companion/Android/**/build/
+/Companion/Android/local.properties

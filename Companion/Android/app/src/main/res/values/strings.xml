@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Unity Remote</string>
+    <string name="waiting">Waiting for the Unity editor</string>
+    <string name="waiting_detail">Connect this phone by USB and open your project in Unity.</string>
+    <string name="connected">Connected to %1$s</string>
+    <string name="press_play">Press Play in the editor.</string>
+    <string name="starting">Starting video…</string>
+    <string name="paused">Paused</string>
+    <string name="editor_busy">The editor is busy…</string>
+    <string name="app_outdated">Update this app</string>
+    <string name="app_outdated_detail">Open Window &gt; Unity Remote in the editor and press Update app.</string>
+    <string name="editor_outdated">Update the Unity package</string>
+    <string name="editor_outdated_detail">This app is newer than the package in your project.</string>
+</resources>

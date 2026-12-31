@@ -2,7 +2,7 @@
   "name": "com.clerin.unity.remotecontrol",
   "version": "0.1.0",
   "displayName": "Clerin Unity Remote Control",
-  "description": "Unity 6 editor remote-control host package with WebRTC video streaming and touch/sensor input mirroring for Android companions.",
+  "description": "Play your game in the Unity editor from an Android phone over USB: H.264 video to the phone, touch and sensors back.",
   "unity": "6000.0",
   "documentationUrl": "https://github.com/jinhyeonseo01/UnityAndroidIOSRemote/tree/main/Packages/com.clerin.unity.remotecontrol",
   "repository": {
@@ -12,7 +12,6 @@
   "license": "MIT",
   "dependencies": {
     "com.unity.inputsystem": "1.18.0",
-    "com.unity.webrtc": "3.0.0",
     "com.unity.modules.imgui": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",
     "com.unity.modules.screencapture": "1.0.0",

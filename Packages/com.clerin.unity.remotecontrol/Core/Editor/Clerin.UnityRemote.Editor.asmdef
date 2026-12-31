@@ -1,0 +1,14 @@
+{
+  "name": "Clerin.UnityRemote.Editor",
+  "rootNamespace": "Clerin.UnityRemote",
+  "references": ["Clerin.UnityRemote.PlayMode", "Unity.InputSystem"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
