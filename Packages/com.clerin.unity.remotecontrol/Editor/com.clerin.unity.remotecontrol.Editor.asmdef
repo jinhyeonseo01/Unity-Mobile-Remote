@@ -1,0 +1,18 @@
+{
+  "name": "com.clerin.unity.remotecontrol.Editor",
+  "rootNamespace": "Clerin.UnityRemoteControl.Editor",
+  "references": [
+    "com.clerin.unity.remotecontrol.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

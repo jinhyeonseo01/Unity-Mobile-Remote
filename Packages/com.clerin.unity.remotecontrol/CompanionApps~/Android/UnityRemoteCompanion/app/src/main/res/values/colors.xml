@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="remote_bg">#09131C</color>
+    <color name="remote_bg_gradient_start">#1A2A3B</color>
+    <color name="remote_bg_gradient_end">#04080D</color>
+
+    <color name="remote_surface">#182A3B</color>
+    <color name="remote_surface_elevated">#21374B</color>
+    <color name="remote_surface_soft">#2A455D</color>
+
+    <color name="remote_text">#EDF4FA</color>
+    <color name="remote_text_secondary">#AFC4D6</color>
+    <color name="remote_outline">#476178</color>
+
+    <color name="remote_accent">#6FE8D8</color>
+    <color name="remote_on_accent">#062722</color>
+    <color name="remote_accent_container">#244C52</color>
+    <color name="remote_on_accent_container">#D3FFF8</color>
+
+    <color name="remote_video_bg">#03070C</color>
+</resources>

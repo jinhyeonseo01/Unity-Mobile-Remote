@@ -1,0 +1,20 @@
+{
+  "name": "com.clerin.unity.remotecontrol.Tests.PlayMode",
+  "rootNamespace": "Clerin.UnityRemoteControl.Tests.PlayMode",
+  "references": [
+    "com.clerin.unity.remotecontrol.Runtime",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

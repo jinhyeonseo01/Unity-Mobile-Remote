@@ -1,0 +1,22 @@
+{
+  "name": "com.clerin.unity.remotecontrol.Tests.EditMode",
+  "rootNamespace": "Clerin.UnityRemoteControl.Tests.EditMode",
+  "references": [
+    "com.clerin.unity.remotecontrol.Runtime",
+    "com.clerin.unity.remotecontrol.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}
