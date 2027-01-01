@@ -6,7 +6,7 @@
 
 **Play your Unity game on a real phone, straight from the editor. No build needed.**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/Unity-Mobile-Remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="Illustration: a game plays in the Unity editor's Device Simulator and on an Android phone connected by USB, with a finger dragging the cube" width="100%">
 
@@ -33,7 +33,7 @@ A modern alternative to [Unity Remote](https://docs.unity3d.com/Manual/UnityRemo
 1. In the Package Manager, choose **+ > Install package from git URL**:
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. Turn on **USB debugging** on the phone and connect it by USB.
@@ -83,7 +83,7 @@ Wi-Fi is experimental: expect short stutters now and then. See [how it compares 
 | | What you get |
 |---|---|
 | **Touch** | Several fingers with pressure, through `Touchscreen`, `EnhancedTouch` and UI |
-| **Sensors** | Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light and proximity |
+| **Sensors** | Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light, proximity and device orientation |
 | **Keyboard** | The phone's own keyboard for uGUI, TextMesh Pro and UI Toolkit text fields |
 | **Screen** | Resolution, DPI, safe area, cutouts and all four orientations, in both directions |
 | **System** | Back button (three quick presses close the app), pausing when you leave the app, device model, language and network type |
@@ -153,7 +153,16 @@ The frame stays on the graphics card until it is compressed. Input, video and so
 
 ## What's next
 
-Smoother Wi-Fi. The [plan](REDESIGN_PLAN.md) (Korean) has the details.
+Smoother Wi-Fi, an iOS app and support for the macOS editor. The [plan](REDESIGN_PLAN.md) (Korean) has the details.
+
+## Contributing
+
+Help is welcome, with or without code:
+
+- [Test the video on your hardware](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/1), above all with AMD or Intel graphics.
+- [Help build the iOS app](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/2) and its release pipeline.
+
+Please read the [contributing guide](CONTRIBUTING.md) first. It is short. AI tools are allowed, but test your change fully before you open a pull request.
 
 ## License
 

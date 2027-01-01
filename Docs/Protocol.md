@@ -117,6 +117,8 @@ After connecting, the app first sends `DEVICE_INFO` and `ENVIRONMENT`, and sends
 | 6 | Light | lx |
 | 7 | Proximity | cm |
 
+`DeviceOrientationSensor` has no number of its own: the package works it out from the accelerometer.
+
 **Others**
 
 | Type | Content |

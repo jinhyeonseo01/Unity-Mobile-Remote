@@ -26,7 +26,7 @@ namespace Clerin.UnityRemote
             public ushort minProtocol;
         }
 
-        const string k_Releases = "https://github.com/jinhyeonseo01/unity-mobile-remote/releases";
+        const string k_Releases = "https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases";
         const int k_DownloadSeconds = 60;
         static readonly TimeSpan k_CheckInterval = TimeSpan.FromHours(1);
 

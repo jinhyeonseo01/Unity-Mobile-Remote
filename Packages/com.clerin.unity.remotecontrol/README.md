@@ -25,7 +25,7 @@ See and control the game playing in your Unity editor on an Android phone. Test 
 2. Choose **+ > Install package from git URL** and enter the address below. Git must be installed on the PC.
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## Prepare the phone (once)
@@ -42,7 +42,7 @@ Menu names differ a little between manufacturers.
 2. Press **Install app**. The app is installed and opens on the phone.
 3. Press **Play**. The game appears on the phone.
 
-**Install app** takes the newest app (about 0.7 MB) from this repository's [GitHub releases](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest), so the PC needs an internet connection then. While the window is open and a phone with the app is connected, the editor looks for a newer release at most once an hour and offers **Update app**. The app follows the phone's language: English, Korean, Japanese or Simplified Chinese, and English for all others.
+**Install app** takes the newest app (about 0.7 MB) from this repository's [GitHub releases](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest), so the PC needs an internet connection then. While the window is open and a phone with the app is connected, the editor looks for a newer release at most once an hour and offers **Update app**. The app follows the phone's language: English, Korean, Japanese or Simplified Chinese, and English for all others.
 
 From then on, just open the app on the phone and press Play. If you unplug the cable and plug it in again, the phone reconnects by itself.
 
@@ -61,7 +61,7 @@ To try it with a ready-made scene, import **Remote Demo** from this package's **
 | Phone | In the game |
 |---|---|
 | Touch | `Touchscreen`, `EnhancedTouch` and UI through the Input System, with several fingers and pressure |
-| Sensors | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`. Only those the game turns on with `InputSystem.EnableDevice` are sent |
+| Sensors | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`, `DeviceOrientationSensor`. They are on from the start; the game can turn them off with `InputSystem.DisableDevice`. In a real build it has to turn them on with `InputSystem.EnableDevice` |
 | Keyboard | Opens when you tap a uGUI `InputField`, a `TMP_InputField` or a UI Toolkit `TextField` |
 | Back button | The Escape key. Three quick presses close the app, and the game goes on in the editor |
 | Leaving and returning to the app | The game pauses, and `OnApplicationFocus` and `OnApplicationPause` are called |
@@ -209,7 +209,7 @@ While the game plays on a phone and another tab covers the Simulator or Game tab
 - **Unity's side**: as of January 1, 2027, we found no entry for this bug in Unity's issue tracker. A [similar one](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering) that needs compute shaders is closed as *Won't Fix*.
 - **What you notice**: nothing while the game's tab is visible. Without a connected phone, this package does not step in, so avoid covering a playing game for long.
 
-This protection and this section will be removed when Unity has fixed the bug. The [measurements and a test project](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView) are in the repository.
+This protection and this section will be removed when Unity has fixed the bug. The [measurements and a test project](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/tree/main/Docs/UnityBug-CoveredGameView) are in the repository.
 
 ## Not supported
 

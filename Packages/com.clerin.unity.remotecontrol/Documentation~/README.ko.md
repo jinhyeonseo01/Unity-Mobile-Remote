@@ -25,7 +25,7 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 2. **+ > Install package from git URL**을 선택하고 아래 주소를 넣습니다. PC에 Git이 설치되어 있어야 합니다.
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## 휴대폰 준비(처음 한 번)
@@ -42,7 +42,7 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 2. **Install app**을 누릅니다. 앱이 설치되고 휴대폰에서 열립니다.
 3. **Play**를 누릅니다. 휴대폰에 게임이 나타납니다.
 
-**Install app**은 이 저장소의 [GitHub 릴리즈](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest)에서 최신 앱(약 0.7MB)을 받으므로, 그때 PC가 인터넷에 연결되어 있어야 합니다. 창이 열려 있고 앱이 설치된 휴대폰이 연결되어 있으면 에디터가 한 시간에 한 번까지 새 릴리즈를 확인하고, 있으면 **Update app**을 보여 줍니다. 앱은 휴대폰 언어에 따라 영어, 한국어, 일본어, 중국어(간체)로 나오고, 그 밖의 언어에서는 영어로 나옵니다.
+**Install app**은 이 저장소의 [GitHub 릴리즈](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest)에서 최신 앱(약 0.7MB)을 받으므로, 그때 PC가 인터넷에 연결되어 있어야 합니다. 창이 열려 있고 앱이 설치된 휴대폰이 연결되어 있으면 에디터가 한 시간에 한 번까지 새 릴리즈를 확인하고, 있으면 **Update app**을 보여 줍니다. 앱은 휴대폰 언어에 따라 영어, 한국어, 일본어, 중국어(간체)로 나오고, 그 밖의 언어에서는 영어로 나옵니다.
 
 다음부터는 휴대폰에서 앱을 열고 Play만 누르면 됩니다. 케이블을 뺐다가 다시 꽂으면 휴대폰이 알아서 다시 연결합니다.
 
@@ -61,7 +61,7 @@ Unity 에디터를 두 개 열면 먼저 연결한 쪽이 휴대폰을 계속 �
 | 휴대폰 | 게임에서 |
 |---|---|
 | 터치 | Input System의 `Touchscreen`, `EnhancedTouch`, UI. 여러 손가락과 압력 지원 |
-| 센서 | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`. 게임이 `InputSystem.EnableDevice`로 켠 것만 전송 |
+| 센서 | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`, `DeviceOrientationSensor`. 처음부터 켜져 있으며, 게임이 `InputSystem.DisableDevice`로 끌 수 있음. 실제 빌드에서는 게임이 `InputSystem.EnableDevice`로 켜야 함 |
 | 키보드 | uGUI `InputField`, `TMP_InputField`, UI Toolkit `TextField`를 누르면 열림 |
 | 뒤로 가기 버튼 | Escape 키. 빠르게 세 번 누르면 앱이 꺼지고, 게임은 에디터에서 계속됨 |
 | 앱을 벗어나거나 돌아오기 | 게임이 일시정지되고 `OnApplicationFocus`와 `OnApplicationPause`가 호출됨 |
@@ -209,7 +209,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 - **Unity의 상황**: 2027년 1월 1일 기준으로 Unity 이슈 트래커에서 이 버그를 찾지 못했습니다. 컴퓨트 셰이더를 쓸 때 생기는 [비슷한 이슈](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering)는 *Won't Fix*로 닫혀 있습니다.
 - **달라지는 점**: 게임 탭이 보이는 동안에는 아무 차이가 없습니다. 휴대폰이 연결되지 않았을 때는 이 패키지가 막아 주지 않으므로, 플레이 중인 게임을 오래 가려 두지 마세요.
 
-Unity가 버그를 고치면 이 조치와 이 항목을 지울 예정입니다. [측정 결과와 재현 방법](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView)은 저장소에 있습니다.
+Unity가 버그를 고치면 이 조치와 이 항목을 지울 예정입니다. [측정 결과와 재현 방법](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/tree/main/Docs/UnityBug-CoveredGameView)은 저장소에 있습니다.
 
 ## 지원하지 않는 것
 

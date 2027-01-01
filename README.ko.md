@@ -6,7 +6,7 @@
 
 **빌드하지 않고, 에디터에서 바로 실제 휴대폰으로 Unity 게임을 플레이하세요.**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/Unity-Mobile-Remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="설명 그림: Unity 에디터의 Device Simulator와 USB로 연결한 Android 휴대폰에서 같은 게임이 실행되고, 손가락으로 상자를 끌고 있다" width="100%">
 
@@ -33,7 +33,7 @@
 1. Package Manager에서 **+ > Install package from git URL**을 선택하고 다음 주소를 넣습니다.
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. 휴대폰에서 **USB 디버깅**을 켜고 USB로 연결합니다.
@@ -83,7 +83,7 @@ Wi-Fi는 아직 시험용이라 가끔 짧게 끊길 수 있습니다. [유선�
 | | 내용 |
 |---|---|
 | **터치** | 여러 손가락과 압력. `Touchscreen`, `EnhancedTouch`, UI에서 사용 |
-| **센서** | 가속도, 자이로스코프, 중력, 선형 가속도, 자세, 자기장, 조도, 근접 |
+| **센서** | 가속도, 자이로스코프, 중력, 선형 가속도, 자세, 자기장, 조도, 근접, 기기 방향 |
 | **키보드** | uGUI, TextMesh Pro, UI Toolkit 입력란에서 휴대폰의 키보드 사용 |
 | **화면** | 해상도, DPI, 안전 영역, 컷아웃, 네 방향 회전. 회전은 휴대폰과 게임 양쪽에서 적용 |
 | **시스템** | 뒤로 가기 버튼(빠르게 세 번 누르면 앱 종료), 앱을 벗어날 때 일시정지, 기기 모델, 언어, 네트워크 종류 |
@@ -153,7 +153,16 @@ flowchart LR
 
 ## 다음 계획
 
-Wi-Fi에서 덜 끊기게 할 예정입니다. 자세한 내용은 [계획](REDESIGN_PLAN.md)에 있습니다.
+Wi-Fi에서 덜 끊기게 하고, iOS 앱과 macOS 에디터를 지원할 예정입니다. 자세한 내용은 [계획](REDESIGN_PLAN.md)에 있습니다.
+
+## 기여하기
+
+코드를 쓰지 않아도 도울 수 있습니다.
+
+- [가지고 있는 기기에서 영상 시험하기](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/1): 특히 AMD와 Intel 그래픽의 결과가 필요합니다.
+- [iOS 앱과 배포 파이프라인 만들기](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/2)
+
+먼저 짧은 [기여 안내](CONTRIBUTING.md)(영어)를 읽어 주세요. AI를 써도 되지만, 시험을 모두 마친 뒤에 PR을 열어 주세요.
 
 ## 라이선스
 

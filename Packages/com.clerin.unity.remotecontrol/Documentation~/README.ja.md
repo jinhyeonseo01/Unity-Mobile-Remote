@@ -25,7 +25,7 @@ Unity エディターでプレイ中のゲームを、Android スマートフォ
 2. **+ > Install package from git URL** を選び、次のアドレスを入力します。PC に Git がインストールされている必要があります。
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## スマートフォンの準備（最初の 1 回）
@@ -42,7 +42,7 @@ Unity エディターでプレイ中のゲームを、Android スマートフォ
 2. **Install app** を押します。アプリがインストールされ、スマートフォンで開きます。
 3. **Play** を押します。スマートフォンにゲームが表示されます。
 
-**Install app** は、このリポジトリの [GitHub リリース](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest)から最新のアプリ（約 0.7 MB）をダウンロードするため、そのとき PC にインターネット接続が必要です。ウィンドウが開いていて、アプリの入ったスマートフォンが接続されている間、エディターは最大で 1 時間に 1 回新しいリリースを確認し、あれば **Update app** を表示します。アプリの表示はスマートフォンの言語に従い、英語、韓国語、日本語、簡体字中国語に対応しています。その他の言語では英語で表示されます。
+**Install app** は、このリポジトリの [GitHub リリース](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest)から最新のアプリ（約 0.7 MB）をダウンロードするため、そのとき PC にインターネット接続が必要です。ウィンドウが開いていて、アプリの入ったスマートフォンが接続されている間、エディターは最大で 1 時間に 1 回新しいリリースを確認し、あれば **Update app** を表示します。アプリの表示はスマートフォンの言語に従い、英語、韓国語、日本語、簡体字中国語に対応しています。その他の言語では英語で表示されます。
 
 次回からは、スマートフォンでアプリを開いて Play を押すだけです。ケーブルを抜いても、もう一度つなげば自動で再接続します。
 
@@ -61,7 +61,7 @@ Unity エディターを 2 つ開いている場合は、先に接続したほ�
 | スマートフォン | ゲーム内 |
 |---|---|
 | タッチ | Input System の `Touchscreen`、`EnhancedTouch`、UI。複数の指と圧力に対応 |
-| センサー | `Accelerometer`、`Gyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`。ゲームが `InputSystem.EnableDevice` で有効にしたものだけを送信 |
+| センサー | `Accelerometer`、`Gyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`、`DeviceOrientationSensor`。最初から有効で、ゲームは `InputSystem.DisableDevice` で無効にできる。実際のビルドでは `InputSystem.EnableDevice` で有効にする必要がある |
 | キーボード | uGUI の `InputField`、`TMP_InputField`、UI Toolkit の `TextField` をタップすると開く |
 | 戻るボタン | Escape キー。すばやく 3 回押すとアプリが終了し、ゲームはエディターで続きます |
 | アプリを離れる、戻る | ゲームが一時停止し、`OnApplicationFocus` と `OnApplicationPause` が呼ばれる |
@@ -209,7 +209,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 - **Unity の状況**：2027 年 1 月 1 日の時点で、Unity の Issue Tracker にこのバグは見つかりませんでした。コンピュートシェーダーの使用時に起こる[類似の問題](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering)は *Won't Fix* としてクローズされています。
 - **影響**：ゲームのタブが見えている間は何も変わりません。スマートフォンが接続されていないときは、このパッケージは対策を行わないため、プレイ中のゲームを長時間隠さないでください。
 
-Unity がバグを修正したら、この対策とこの項目は削除する予定です。[測定結果と再現方法](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView)はリポジトリにあります（韓国語と英語）。
+Unity がバグを修正したら、この対策とこの項目は削除する予定です。[測定結果と再現方法](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/tree/main/Docs/UnityBug-CoveredGameView)はリポジトリにあります（韓国語と英語）。
 
 ## 非対応
 

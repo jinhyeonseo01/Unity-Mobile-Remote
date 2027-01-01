@@ -6,7 +6,7 @@
 
 **ビルドせずに、エディターから直接 Unity のゲームを実機でプレイできます。**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/Unity-Mobile-Remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="イメージ図：Unity エディターの Device Simulator と、USB で接続した Android スマートフォンで同じゲームが動き、指でキューブをドラッグしている" width="100%">
 
@@ -33,7 +33,7 @@
 1. Package Manager で **+ > Install package from git URL** を選び、次のアドレスを入力します。
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. スマートフォンで **USB デバッグ** をオンにし、USB で接続します。
@@ -83,7 +83,7 @@ Wi-Fi は試験的な機能で、ときどき短いカクつきが起こりま�
 | | 内容 |
 |---|---|
 | **タッチ** | 複数の指と圧力。`Touchscreen`、`EnhancedTouch`、UI で利用可能 |
-| **センサー** | 加速度、ジャイロスコープ、重力、線形加速度、姿勢、磁場、照度、近接 |
+| **センサー** | 加速度、ジャイロスコープ、重力、線形加速度、姿勢、磁場、照度、近接、デバイスの向き |
 | **キーボード** | uGUI、TextMesh Pro、UI Toolkit の入力欄でスマートフォンのキーボードを使用 |
 | **画面** | 解像度、DPI、セーフエリア、カットアウト、4 方向の回転。回転はスマートフォンとゲームのどちらからでも反映 |
 | **システム** | 戻るボタン（すばやく 3 回押すとアプリを終了）、アプリを離れたときの一時停止、機種、言語、ネットワークの種類 |
@@ -153,7 +153,16 @@ flowchart LR
 
 ## 今後の予定
 
-Wi-Fi でのカクつきを減らす予定です。詳しくは[計画](REDESIGN_PLAN.md)（韓国語）をご覧ください。
+Wi-Fi でのカクつきを減らし、iOS アプリと macOS エディターに対応する予定です。詳しくは[計画](REDESIGN_PLAN.md)（韓国語）をご覧ください。
+
+## コントリビューション
+
+コードを書かなくても協力できます。
+
+- [お手元の環境で映像をテストする](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/1)：特に AMD と Intel のグラフィックスでの結果を求めています。
+- [iOS アプリとリリースの仕組みを作る](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/2)
+
+はじめに短い[コントリビューションガイド](CONTRIBUTING.md)（英語）をお読みください。AI ツールを使ってもかまいませんが、テストをすべて終えてからプルリクエストを送ってください。
 
 ## ライセンス
 

@@ -25,7 +25,7 @@
 2. 选择 **+ > Install package from git URL**，输入以下地址。电脑上必须已安装 Git。
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## 准备手机（只需一次）
@@ -42,7 +42,7 @@
 2. 点击 **Install app**。应用会安装到手机上并自动打开。
 3. 按下 **Play**。游戏就会出现在手机上。
 
-**Install app** 会从本仓库的 [GitHub Releases](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) 下载最新的应用（约 0.7 MB），届时电脑需要联网。当窗口打开且已连接装有应用的手机时，编辑器最多每小时检查一次新版本，如有新版则显示 **Update app**。应用界面跟随手机语言，支持英语、韩语、日语和简体中文；其他语言则显示英文。
+**Install app** 会从本仓库的 [GitHub Releases](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest) 下载最新的应用（约 0.7 MB），届时电脑需要联网。当窗口打开且已连接装有应用的手机时，编辑器最多每小时检查一次新版本，如有新版则显示 **Update app**。应用界面跟随手机语言，支持英语、韩语、日语和简体中文；其他语言则显示英文。
 
 以后只需在手机上打开应用，再按 Play 即可。拔掉数据线后重新插上，手机会自动重新连接。
 
@@ -61,7 +61,7 @@
 | 手机 | 游戏中 |
 |---|---|
 | 触摸 | Input System 的 `Touchscreen`、`EnhancedTouch` 和 UI，支持多指和压力 |
-| 传感器 | `Accelerometer`、`Gyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`。只发送游戏通过 `InputSystem.EnableDevice` 启用的传感器 |
+| 传感器 | `Accelerometer`、`Gyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`、`DeviceOrientationSensor`。默认全部开启，游戏可以用 `InputSystem.DisableDevice` 关闭。在实际构建中，游戏需要用 `InputSystem.EnableDevice` 开启 |
 | 键盘 | 点击 uGUI 的 `InputField`、`TMP_InputField` 或 UI Toolkit 的 `TextField` 时打开 |
 | 返回键 | Escape 键。快速按三次会关闭应用，游戏在编辑器中继续运行 |
 | 离开和返回应用 | 游戏暂停，并调用 `OnApplicationFocus` 和 `OnApplicationPause` |
@@ -209,7 +209,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 - **Unity 的情况**：截至 2027 年 1 月 1 日，我们未在 Unity 问题跟踪器中找到此错误。一个使用计算着色器时出现的[类似问题](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering)已以 *Won't Fix* 关闭。
 - **影响**：游戏标签页可见时没有任何变化。未连接手机时，本包不会进行保护，因此请勿长时间遮住正在运行的游戏。
 
-Unity 修复该错误后，此措施和本节将被删除。[测量结果和复现方法](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView)在仓库中（韩语和英语）。
+Unity 修复该错误后，此措施和本节将被删除。[测量结果和复现方法](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/tree/main/Docs/UnityBug-CoveredGameView)在仓库中（韩语和英语）。
 
 ## 不支持的功能
 

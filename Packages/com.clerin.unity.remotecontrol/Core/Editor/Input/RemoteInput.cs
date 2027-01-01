@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using DeviceOrientation = UnityEngine.InputSystem.DeviceOrientation;
 using Gyroscope = UnityEngine.InputSystem.Gyroscope;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
@@ -31,6 +32,7 @@ namespace Clerin.UnityRemote
         readonly InputSettings m_SessionSettings;
         readonly bool m_UserRunInBackground;
         readonly Touchscreen m_Touchscreen;
+        readonly DeviceOrientationSensor m_Orientation;
         Keyboard m_Keyboard;
         bool m_KeyDown;
         int m_NextTouchId = 1;
@@ -69,6 +71,7 @@ namespace Clerin.UnityRemote
                 m_SensorDevices[(int)RemoteSensor.MagneticField] = Add<MagneticFieldSensor>();
                 m_SensorDevices[(int)RemoteSensor.Light] = Add<LightSensor>();
                 m_SensorDevices[(int)RemoteSensor.Proximity] = Add<ProximitySensor>();
+                m_Orientation = Add<DeviceOrientationSensor>();
             }
 
             InputSystem.onEvent += OnEvent;
@@ -93,7 +96,7 @@ namespace Clerin.UnityRemote
 
         public bool HasSensors { get; }
 
-        /// <summary>Bit per <see cref="RemoteSensor"/> the game has enabled.</summary>
+        /// <summary>Bit per <see cref="RemoteSensor"/> the game needs.</summary>
         public uint EnabledSensors
         {
             get
@@ -102,6 +105,9 @@ namespace Clerin.UnityRemote
                 for (var i = 0; i < m_SensorDevices.Length; i++)
                     if (m_SensorDevices[i] is { added: true, enabled: true })
                         mask |= 1u << i;
+                // The phone has no such sensor; the orientation is worked out from the acceleration.
+                if (m_Orientation is { added: true, enabled: true })
+                    mask |= 1u << (int)RemoteSensor.Accelerometer;
                 return mask;
             }
         }
@@ -226,6 +232,8 @@ namespace Clerin.UnityRemote
 
         void Queue(in SensorSample sample)
         {
+            if (sample.Sensor == RemoteSensor.Accelerometer && m_Orientation is { added: true, enabled: true })
+                QueueOrientation(sample);
             var device = m_SensorDevices[(int)sample.Sensor];
             if (device is not { added: true, enabled: true })
                 return;
@@ -242,6 +250,14 @@ namespace Clerin.UnityRemote
                 case LightSensor d: Queue(d, d.lightLevel, v.x, time); break;
                 case ProximitySensor d: Queue(d, d.distance, v.x, time); break;
             }
+        }
+
+        void QueueOrientation(in SensorSample sample)
+        {
+            var current = m_Orientation.orientation.ReadValue();
+            var orientation = PhoneOrientation.From(sample.Value, current);
+            if (orientation != current)
+                Queue(m_Orientation, m_Orientation.orientation, orientation, EventTime(sample.PhoneTimeUs));
         }
 
         static void Queue<T>(InputDevice device, InputControl<T> control, T value, double time) where T : struct
@@ -264,6 +280,8 @@ namespace Clerin.UnityRemote
             foreach (var device in m_SensorDevices)
                 if (device is { added: true })
                     InputSystem.RemoveDevice(device);
+            if (m_Orientation is { added: true })
+                InputSystem.RemoveDevice(m_Orientation);
             if (m_Keyboard is { added: true })
                 InputSystem.RemoveDevice(m_Keyboard);
             // This also destroys the session's copy. If the game replaced the settings meanwhile, leave them alone.

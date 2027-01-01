@@ -6,7 +6,7 @@ Bug reports, test results, fixes and new features are all welcome. English or Ko
 
 - **Bugs:** say what you did, what happened and what you expected. Add your Unity version, graphics card, phone model and Android version, and the text of any error.
 - **Larger changes:** open an issue or comment on an existing one before you start, so that nobody does the same work twice. Small fixes can go straight to a pull request.
-- Look for the [`help wanted`](https://github.com/jinhyeonseo01/unity-mobile-remote/labels/help%20wanted) label if you want something to work on.
+- Look for the [`help wanted`](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/labels/help%20wanted) label if you want something to work on.
 
 ## Pull requests
 

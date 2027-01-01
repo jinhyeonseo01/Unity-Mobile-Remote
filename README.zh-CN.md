@@ -6,7 +6,7 @@
 
 **无需打包，直接从编辑器在真实手机上试玩你的 Unity 游戏。**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/Unity-Mobile-Remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="示意图：同一款游戏同时在 Unity 编辑器的 Device Simulator 和通过 USB 连接的 Android 手机上运行，手指正在拖动方块" width="100%">
 
@@ -33,7 +33,7 @@
 1. 在 Package Manager 中选择 **+ > Install package from git URL**，输入以下地址：
 
    ```
-   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/Unity-Mobile-Remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. 在手机上打开 **USB 调试**，并用 USB 连接。
@@ -83,7 +83,7 @@ Wi-Fi 功能仍属试验性，偶尔会有短暂卡顿。参见[与数据线的�
 | | 内容 |
 |---|---|
 | **触摸** | 多指触摸与压力，可通过 `Touchscreen`、`EnhancedTouch` 和 UI 使用 |
-| **传感器** | 加速度计、陀螺仪、重力、线性加速度、姿态、磁场、光线和距离 |
+| **传感器** | 加速度计、陀螺仪、重力、线性加速度、姿态、磁场、光线、距离和设备方向 |
 | **键盘** | 在 uGUI、TextMesh Pro 和 UI Toolkit 输入框中使用手机自带键盘 |
 | **屏幕** | 分辨率、DPI、安全区域、挖孔和四个方向的旋转；旋转在手机与游戏之间双向同步 |
 | **系统** | 返回键（快速按三次关闭应用）、离开应用时暂停、设备型号、语言和网络类型 |
@@ -153,7 +153,16 @@ flowchart LR
 
 ## 后续计划
 
-接下来将减少 Wi-Fi 下的卡顿。详情见[计划](REDESIGN_PLAN.md)（韩语）。
+接下来将减少 Wi-Fi 下的卡顿，并计划支持 iOS 应用和 macOS 编辑器。详情见[计划](REDESIGN_PLAN.md)（韩语）。
+
+## 参与贡献
+
+不写代码也可以帮忙：
+
+- [在你的硬件上测试视频](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/1)，尤其需要 AMD 和 Intel 显卡的结果。
+- [一起开发 iOS 应用](https://github.com/jinhyeonseo01/Unity-Mobile-Remote/issues/2)及其发布流程。
+
+请先阅读简短的[贡献指南](CONTRIBUTING.md)（英语）。可以使用 AI 工具，但请在完成全部测试之后再提交拉取请求。
 
 ## 许可证
 

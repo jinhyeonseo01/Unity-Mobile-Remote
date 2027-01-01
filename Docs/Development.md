@@ -63,7 +63,7 @@ The first measures latency and bitrate and saves the video (the file name is opt
 
 ## Tests
 
-- Editor: EditMode in **Window > General > Test Runner**. Covers the protocol bytes, splitting touches, flow control, clocks, screen orientation, finding phones, two editors sharing one, choosing the app to install, and the demo being the same as the sample.
+- Editor: EditMode in **Window > General > Test Runner**. Covers the protocol bytes, splitting touches, flow control, clocks, screen orientation, finding phones, two editors sharing one, choosing the app to install, the device orientation, and the demo being the same as the sample.
 - App: `build.ps1` runs them.
 
 Check on a phone what automatic tests cannot tell.
@@ -93,7 +93,7 @@ Check on a phone what automatic tests cannot tell.
 4. Raise the version in `package.json`, commit, and push a tag with the same version on that commit.
 
    ```powershell
-   git tag v0.9.1; git push origin main v0.9.1
+   git tag v0.9.2; git push origin main v0.9.2
    ```
 
    Or enter the version in **Actions > Release > Run workflow** on GitHub, which also makes the version commit and the tag.
