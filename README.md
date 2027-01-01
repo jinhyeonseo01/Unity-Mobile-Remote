@@ -14,7 +14,7 @@
 
 </div>
 
-A real-time alternative to [Unity Remote](https://docs.unity3d.com/Manual/UnityRemote5.html). Press Play in the editor and the game appears on the phone in your hand. Touch it, tilt it, turn it: the game reacts as if it were running there. Change a script or a value and try it again right away.
+A modern alternative to [Unity Remote](https://docs.unity3d.com/Manual/UnityRemote5.html), built for the latest Unity (6000.7 and newer). Press Play in the editor and the game appears on the phone in your hand. Touch it, tilt it, turn it: the game reacts as if it were running there. Change a script or a value and try it again right away.
 
 - **Feels immediate.** About 20–30 ms from capture to the phone's display, at up to 120 fps.
 - **You hear it too.** The game's sound plays on the phone, and the PC stays silent if you like.
