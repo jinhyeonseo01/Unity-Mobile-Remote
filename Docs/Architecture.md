@@ -54,6 +54,7 @@
 | | `ScreenGeometry` | safe area와 컷아웃을 네 방향으로 바꾼다 |
 | `Adb` | `AdbClient` | adb 서버와 직접 통신한다 |
 | | `PhoneList` | adb 목록의 줄(연결)을 휴대폰으로 바꾸고, 쓸 휴대폰을 고른다 |
+| | `WifiLink` | 사용자가 켠 휴대폰을 네트워크에서 찾아 adb로 연결한다 |
 | | `PhoneLink` | 휴대폰의 응답을 확인하고, 쓰는 휴대폰에만 통로를 열어 둔다 |
 | | `AppFile` | 설치할 앱을 정한다: 직접 빌드한 것이 있으면 그것, 없으면 릴리즈에서 받은 것 |
 | `UI` | `RemoteWindow`, `RemoteToolbar`, `EnvironmentChecks` | 창, 툴바 버튼, 환경 확인 |
@@ -64,7 +65,7 @@
 
 | 수명 | 객체 |
 |---|---|
-| 스크립트를 다시 불러올 때까지 | `RemoteServer`, `PhoneLink`, `Heartbeat`, `PlayInput` |
+| 스크립트를 다시 불러올 때까지 | `RemoteServer`, `PhoneLink`, `WifiLink`, `Heartbeat`, `PlayInput` |
 | 휴대폰 연결 하나 | `PhoneSession` |
 | Play 한 번 | `GameFrames`, `RemoteInput` |
 | 연결과 Play가 겹치는 동안 | `VideoStream`, `SoundStream` |
@@ -83,6 +84,7 @@ Play를 넘어 남는 정적 필드가 있는 클래스에는 `[NoAutoStaticsCle
 - **연결 확인**: 0.25초마다 `PING`을 보낸다. 메인 스레드가 멈춰도 연결을 유지하고, 얼마나 멈췄는지 휴대폰에 알린다. 3초 동안 아무 응답이 없으면 연결을 닫는다.
 - **adb 목록**: adb가 알려 주는 연결과 분리를 받기만 한다.
 - **adb 작업**: 휴대폰에 응답을 확인하고, 휴대폰을 고르고, 통로를 연다.
+- **Wi-Fi 연결**: 사용자가 켠 휴대폰을 찾아 adb로 연결한다. 켠 휴대폰이 없으면 깨어나지 않는다.
 
 연결이 바뀌는 순간은 `RemoteHost`의 `s_SessionLock`으로 지킨다. 여러 스레드가 함께 쓰는 값은 한 번에 읽을 수 있게 객체 하나로 묶고 `volatile`로 둔다. 필드를 하나씩 읽으면 서로 다른 시점의 값이 섞일 수 있다.
 
@@ -95,6 +97,16 @@ adb 목록을 그대로 믿지 않는다. Wi-Fi가 갑자기 끊기면 adb는 �
 - **휴대폰은 시리얼 번호로 구분한다.** USB와 Wi-Fi로 함께 연결되면 한 대로 보고 USB를 쓴다.
 - **통로는 쓰는 휴대폰에만 연다.** 다른 휴대폰에 남은 통로는 이 에디터 것일 때만 닫는다. 바꿀 때 응답이 없던 휴대폰은 돌아왔을 때 닫는다.
 - 고르는 순서: 게임 중이면 쓰던 휴대폰 → 사용자가 고른 휴대폰 → 쓰던 휴대폰 → 첫 번째.
+
+### Wi-Fi 연결
+
+창의 "Also use over Wi-Fi"를 켠 휴대폰만 `WifiLink`가 연결한다. 연결된 다음의 일(고르기, 통로, 케이블과의 전환)은 위와 같이 `PhoneLink`가 한다.
+
+- **이름으로 연결한다.** 무선 디버깅을 켠 휴대폰은 mDNS로 `adb-<시리얼 번호>-<무작위>._adb-tls-connect._tcp`라는 이름을 알린다. `host:mdns:services`로 찾아 `host:connect:<이름>`을 보내면 adb가 그때의 주소와 포트를 알아낸다. 그래서 주소를 저장하지 않는다.
+- **USB로 허용한 PC는 페어링이 필요 없다.** 휴대폰의 허용 목록이 USB와 같다.
+- **죽은 연결은 다시 맺는다.** adb는 끊긴 연결을 목록에 남겨 두고 `already connected`라고 답한다. 휴대폰이 응답하지 않는데 이렇게 답하면 끊고 다시 연결한다.
+- **안 되는 이유는 케이블로 묻는다.** Android 버전과 무선 디버깅 설정(`adb_wifi_enabled`)을 읽기만 하고, 바꾸지 않는다.
+- 에디터를 꺼도 adb 연결은 그대로 둔다.
 
 ## 앱
 

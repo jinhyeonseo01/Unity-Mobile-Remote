@@ -60,7 +60,6 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         buildViews()
         goFullScreen()
         screen.requestFastestDisplay()
-        showWaiting()
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
     }
 
@@ -95,6 +94,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun onStart() {
         super.onStart()
         settings.start()
+        showWaiting() // again after a stop: the language may be another one now
         // The first layout reports the screen; the client needs it before it connects.
         root.post {
             updateScreen()

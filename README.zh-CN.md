@@ -76,7 +76,7 @@
 
 无论采用哪种设置，声音都会额外占用约 1.5 Mbps。声音比对应的画面晚约 35 ms，不会拖慢画面。
 
-借助 Android 的无线调试，也可以通过 Wi-Fi 使用（试验性）：在 1440 × 3120、120 fps 下延迟约 28 ms，但会有短暂卡顿。参见[与数据线的比较](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md#通过-wi-fi-使用试验性)。
+在窗口中设置一次后，也可以通过 Wi-Fi 使用（试验性）：在 1440 × 3120、120 fps 下延迟约 28 ms，但会有短暂卡顿。参见[与数据线的比较](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md#通过-wi-fi-使用试验性)。
 
 码率设为自动时，各种分辨率与帧率组合的实测值：
 
@@ -115,7 +115,7 @@ flowchart LR
 
 ## 后续计划
 
-接下来将减少 Wi-Fi 下的卡顿，并支持在窗口中直接连接。详情见[计划](REDESIGN_PLAN.md)（韩语）。
+接下来将减少 Wi-Fi 下的卡顿。详情见[计划](REDESIGN_PLAN.md)（韩语）。
 
 ## 许可证
 

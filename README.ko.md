@@ -76,7 +76,7 @@ Windows에서 실행하는 Unity 6000.7 이상과 Android Build Support, Input S
 
 소리는 어느 설정에서든 약 1.5 Mbps를 더 씁니다. 같은 순간의 화면보다 약 35 ms 늦게 들리며, 영상을 늦추지 않습니다.
 
-Android의 무선 디버깅을 쓰면 Wi-Fi로도 됩니다. 아직 시험용입니다. 1440 × 3120, 120 fps에서 지연은 약 28 ms지만 짧게 끊길 때가 있습니다. [유선과 비교](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)
+창에서 한 번 켜 두면 Wi-Fi로도 됩니다. 아직 시험용입니다. 1440 × 3120, 120 fps에서 지연은 약 28 ms지만 짧게 끊길 때가 있습니다. [유선과 비교](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)
 
 비트레이트를 자동으로 두었을 때의 해상도와 프레임 속도별 측정값입니다.
 
@@ -115,7 +115,7 @@ flowchart LR
 
 ## 다음 계획
 
-Wi-Fi에서 덜 끊기게 하고, 창에서 바로 연결할 수 있게 할 예정입니다. 자세한 내용은 [계획](REDESIGN_PLAN.md)에 있습니다.
+Wi-Fi에서 덜 끊기게 할 예정입니다. 자세한 내용은 [계획](REDESIGN_PLAN.md)에 있습니다.
 
 ## 라이선스
 

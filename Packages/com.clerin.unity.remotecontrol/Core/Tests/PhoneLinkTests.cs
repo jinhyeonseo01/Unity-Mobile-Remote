@@ -18,6 +18,7 @@ namespace Clerin.UnityRemote.Tests
 
         FakeAdb m_Adb;
         PhoneLink m_Link;
+        WifiLink m_WifiLink;
         volatile bool m_InUse;
         int m_Moves;
 
@@ -32,6 +33,8 @@ namespace Clerin.UnityRemote.Tests
         [TearDown]
         public void TearDown()
         {
+            m_WifiLink?.Dispose();
+            m_WifiLink = null;
             m_Link?.Dispose(false);
             m_Link = null;
             m_Adb.Dispose();
@@ -39,6 +42,15 @@ namespace Clerin.UnityRemote.Tests
 
         void Start(string chosen = null, string current = null) =>
             m_Link = new PhoneLink(new AdbClient(m_Adb.Port), "adb", k_Port, chosen, current, () => m_InUse, () => Interlocked.Increment(ref m_Moves));
+
+        void StartWifi(params string[] phones)
+        {
+            Start();
+            m_WifiLink = new WifiLink(new AdbClient(m_Adb.Port), () => m_Link.Routes, phones);
+        }
+
+        void WifiIs(WifiStatus status, string phone = "A") =>
+            Eventually(() => m_WifiLink.Status(phone) == status, $"Expected {status}, was {m_WifiLink.Status(phone)}", 12);
 
         static void Eventually(Func<bool> condition, string what, int seconds = 8)
         {
@@ -207,6 +219,89 @@ namespace Clerin.UnityRemote.Tests
             Assert.IsNull(PhoneList.Select(Phones(), "A", "A", true));
         }
 
+        [Test]
+        public void WifiTakesOverWhenTheCableIsUnplugged()
+        {
+            m_Adb.Plug("A", "A");
+            m_Adb.Announce("A");
+            StartWifi();
+            Uses("A");
+            m_WifiLink.Use("A", true);
+            WifiIs(WifiStatus.Connected);
+            Shows("A");
+            m_Adb.Unplug("A");
+            Uses("A", true);
+            m_Adb.Plug("A", "A");
+            Uses("A");
+        }
+
+        [Test]
+        public void OnlyChosenPhonesAreConnectedOverWifi()
+        {
+            m_Adb.Announce("A");
+            m_Adb.Announce("B");
+            StartWifi();
+            Thread.Sleep(700);
+            Assert.AreEqual(0, m_Adb.NetworkRequests, "Nobody asked for Wi-Fi");
+            m_WifiLink.Use("A", true);
+            Uses("A", true);
+            Shows("A~");
+            Assert.AreEqual(WifiStatus.Off, m_WifiLink.Status("B"));
+            m_WifiLink.Use("A", false);
+            Shows("");
+            Assert.AreEqual(WifiStatus.Off, m_WifiLink.Status("A"));
+        }
+
+        [Test]
+        public void PhoneIsConnectedOnceWirelessDebuggingIsOn()
+        {
+            m_Adb.Plug("A", "A");
+            m_Adb.WirelessDebugging = false;
+            StartWifi("A");
+            WifiIs(WifiStatus.SwitchedOff);
+            m_Adb.WirelessDebugging = true;
+            WifiIs(WifiStatus.NotFound);
+            m_Adb.Announce("A");
+            WifiIs(WifiStatus.Connected);
+        }
+
+        [Test]
+        public void ReasonsAgainstWifiAreTold()
+        {
+            m_Adb.Plug("A", "A");
+            m_Adb.Announce("A");
+            m_Adb.Refuses = true;
+            StartWifi("A", "B");
+            WifiIs(WifiStatus.Refused);
+            WifiIs(WifiStatus.NotFound, "B");
+            m_Adb.ApiLevel = 29;
+            WifiIs(WifiStatus.AndroidTooOld);
+        }
+
+        [Test]
+        public void DeadWifiConnectionIsReplaced()
+        {
+            m_Adb.Announce("A");
+            StartWifi("A");
+            Uses("A", true);
+            m_Adb.Silence(FakeAdb.NetworkName("A"), true);
+            Shows("");
+            // Silent is the old connection, not the phone.
+            Eventually(() => Shown == "A~" && m_Link.Status == PhoneStatus.Ready, "Expected a new connection", 15);
+        }
+
+        [Test]
+        public void StoppingDoesNotWaitForAPhoneThatIsGone()
+        {
+            m_Adb.Announce("A");
+            m_Adb.Hangs = true;
+            StartWifi("A");
+            Eventually(() => m_Adb.NetworkRequests > 1, "Expected an attempt to connect");
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            m_WifiLink.Dispose();
+            Assert.Less(watch.ElapsedMilliseconds, 250);
+        }
+
         /// <summary>Knows just the requests that the editor makes.</summary>
         sealed class FakeAdb : IDisposable
         {
@@ -222,8 +317,12 @@ namespace Clerin.UnityRemote.Tests
             readonly Dictionary<string, int> m_Tunnels = new Dictionary<string, int>();
             readonly List<TcpClient> m_Clients = new List<TcpClient>();
             readonly List<Stream> m_Trackers = new List<Stream>();
+            readonly List<string> m_Announced = new List<string>();
             int m_Connections;
             volatile bool m_Stopped;
+
+            public volatile bool WirelessDebugging = true, Refuses, Hangs;
+            public volatile int ApiLevel = 34, NetworkRequests;
 
             public FakeAdb()
             {
@@ -233,6 +332,25 @@ namespace Clerin.UnityRemote.Tests
             }
 
             public int Port { get; }
+
+            public static string NetworkName(string phone) => $"adb-{phone}-x1._adb-tls-connect._tcp";
+
+            public void Announce(string phone)
+            {
+                lock (m_Lines)
+                    m_Announced.Add(phone);
+            }
+
+            string Connect(string name)
+            {
+                lock (m_Lines)
+                    if (m_Lines.Exists(l => l.Serial == name))
+                        return "already connected to " + name;
+                if (Refuses)
+                    return "failed to connect to " + name;
+                Plug(name, name.Split('-')[1]);
+                return "connected to " + name;
+            }
 
             public void Plug(string serial, string phone, string state = "device") => Change(() =>
                 m_Lines.Add(new Line { Serial = serial, Phone = phone, State = state, Connection = ++m_Connections }));
@@ -332,6 +450,27 @@ namespace Clerin.UnityRemote.Tests
                             m_Trackers.Remove(stream);
                         return;
                     }
+                    if (request.StartsWith("host:mdns") || request.StartsWith("host:connect:") || request.StartsWith("host:disconnect:"))
+                    {
+                        Interlocked.Increment(ref NetworkRequests);
+                        Okay(stream);
+                        var name = request.Substring(request.IndexOf(':', 5) + 1);
+                        if (request.StartsWith("host:connect:"))
+                        {
+                            while (Hangs && !m_Stopped)
+                                Thread.Sleep(20);
+                            Text(stream, Connect(name));
+                        }
+                        else if (request.StartsWith("host:disconnect:"))
+                        {
+                            Unplug(name);
+                            Text(stream, "disconnected " + name);
+                        }
+                        else
+                            lock (m_Lines)
+                                Text(stream, string.Concat(m_Announced.Select(p => $"adb-{p}-x1\t_adb-tls-connect._tcp\t192.168.0.7:40001\nadb-{p}\t_adb._tcp\t192.168.0.7:5555\n")));
+                        return;
+                    }
                     Line line;
                     lock (m_Lines)
                         line = m_Lines.Find(l => "host:transport:" + l.Serial == request);
@@ -362,6 +501,8 @@ namespace Clerin.UnityRemote.Tests
                             Text(stream, m_Tunnels.TryGetValue(line.Phone, out var port) ? $"UsbFfs {Wire.DeviceSocket} tcp:{port}\n" : "");
                         else if (request.Contains("ro.serialno"))
                             stream.Write(Encoding.ASCII.GetBytes(line.Phone + "\n"));
+                        else if (request.Contains("ro.build.version.sdk"))
+                            stream.Write(Encoding.ASCII.GetBytes($"{ApiLevel}\n{(WirelessDebugging ? 1 : 0)}\n"));
                         else if (request.Contains("dumpsys"))
                             stream.Write(Encoding.ASCII.GetBytes("    versionName=1.0\n"));
                         else if (request.Contains("sha256sum"))

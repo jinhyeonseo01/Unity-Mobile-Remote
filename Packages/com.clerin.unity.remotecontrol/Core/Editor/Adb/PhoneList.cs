@@ -35,6 +35,9 @@ namespace Clerin.UnityRemote
         /// <summary>One more missing answer, and it counts as gone.</summary>
         public bool IsDoubtful => m_Misses == k_MissesUntilGone - 1;
 
+        /// <summary>It was asked and is not there, in contrast to one that is new.</summary>
+        public bool HasFailed => m_Misses > k_MissesUntilGone;
+
         /// <summary>The app behind it may still reach this editor, from a time when this was the phone in use.</summary>
         public bool MayHaveTunnel { get; set; } = true;
 
@@ -74,7 +77,7 @@ namespace Clerin.UnityRemote
         public bool HasUnauthorized { get; private set; }
 
         /// <summary>The connections that should be asked for an answer, cables first because they answer at once.</summary>
-        public IEnumerable<PhoneRoute> Routes => m_Routes;
+        public IReadOnlyList<PhoneRoute> Routes => m_Routes;
 
         public void Update(List<AdbDevice> devices)
         {

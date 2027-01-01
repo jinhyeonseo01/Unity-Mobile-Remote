@@ -78,6 +78,8 @@ namespace Clerin.UnityRemote
         public volatile string Error;
         /// <summary>Every phone that answers now; a new list for every change.</summary>
         public volatile IReadOnlyList<Phone> Phones = Array.Empty<Phone>();
+        /// <summary>Every connection that adb lists, answering or not; a new list for every change.</summary>
+        public volatile IReadOnlyList<PhoneRoute> Routes = Array.Empty<PhoneRoute>();
         /// <summary>A phone waits for its owner to allow this computer.</summary>
         public volatile bool HasUnauthorized;
 
@@ -127,6 +129,7 @@ namespace Clerin.UnityRemote
                     return;
                 var listed = m_Listed;
                 m_List.Update(listed);
+                Routes = m_List.Routes;
                 HasUnauthorized = m_List.HasUnauthorized;
                 Select();
                 foreach (var route in m_List.Routes)
@@ -308,6 +311,10 @@ namespace Clerin.UnityRemote
 
         /// <summary>Blocks; call off the main thread.</summary>
         public void LaunchApp() => Talk(route => m_Adb.Shell(route.Serial, $"am start --user 0 -n {Wire.AppId}/.MainActivity"));
+
+        /// <summary>Shows the phone's developer options on its display. Blocks; call off the main thread.</summary>
+        public void ShowDeveloperOptions() =>
+            Talk(route => m_Adb.Shell(route.Serial, "am start --user 0 -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS"));
 
         void IDisposable.Dispose() => Dispose(false);
 

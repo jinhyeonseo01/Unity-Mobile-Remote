@@ -76,7 +76,7 @@ iPhone、macOS と Linux のエディター、振動、FMOD Studio と Wwise の
 
 サウンドは、どの設定でも約 1.5 Mbps を追加で使います。同じ瞬間の映像より約 35 ms 遅れて聞こえ、映像を遅らせることはありません。
 
-Android のワイヤレスデバッグを使えば、Wi-Fi でも動作します（試験的）。1440 × 3120、120 fps での遅延は約 28 ms ですが、短いカクつきがあります。[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)をご覧ください。
+ウィンドウで一度設定すれば、Wi-Fi でも動作します（試験的）。1440 × 3120、120 fps での遅延は約 28 ms ですが、短いカクつきがあります。[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)をご覧ください。
 
 ビットレートを自動にしたときの、解像度とフレームレートごとの測定値です。
 
@@ -115,7 +115,7 @@ flowchart LR
 
 ## 今後の予定
 
-Wi-Fi でのカクつきを減らし、ウィンドウから接続できるようにする予定です。詳しくは[計画](REDESIGN_PLAN.md)（韓国語）をご覧ください。
+Wi-Fi でのカクつきを減らす予定です。詳しくは[計画](REDESIGN_PLAN.md)（韓国語）をご覧ください。
 
 ## ライセンス
 

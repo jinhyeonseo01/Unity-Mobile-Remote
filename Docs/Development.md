@@ -75,7 +75,7 @@ Native/Encoder/build/Release/encoder_test restart d3d12 1080 2340 20
 
 ## 지킬 것
 
-- 사용자가 읽는 글(두 README, 창, 앱의 기본 문구)은 영어로, `Docs`와 계획은 한국어로 쓴다. 앱에는 한국어 문구도 함께 둔다.
+- 사용자가 읽는 글(두 README, 창, 앱의 기본 문구)은 영어로, `Docs`와 계획은 한국어로 쓴다. 앱에는 한국어, 일본어, 중국어(간체) 문구도 함께 둔다(`values-ko`, `values-ja`, `values-zh`). 문구를 더하거나 고치면 모두 함께 고친다. 빠진 것은 `TranslationTest`가 찾는다.
 - 두 README는 영어가 원본이고 한국어, 일본어, 중국어(간체) 번역이 있다(저장소 첫 화면은 `README.<언어>.md`, 패키지는 `Documentation~/README.<언어>.md`). 영어를 고치면 번역도 함께 고친다.
 - Play 중에는 `AssetDatabase.SaveAssets`를 부르지 않는다. 실행용으로 줄어든 품질 설정이 `ProjectSettings`에 저장되어 Mobile 단계가 사라진 적이 있다.
 - 사용자의 프로젝트에 파일을 만들지 않고 설정도 바꾸지 않는다. Play 동안 바꾼 것은 끝나면 되돌린다.

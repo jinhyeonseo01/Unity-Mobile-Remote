@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Unity Remote</string>
+    <string name="app_name" translatable="false">Unity Remote</string>
     <string name="waiting">Waiting for the Unity editor</string>
     <string name="waiting_detail">Connect this phone by USB and open your project in Unity.</string>
     <string name="connected">Connected to %1$s</string>
@@ -14,7 +14,7 @@
     <string name="app_outdated_detail">Open Window &gt; Unity Remote in the editor and press Update app.</string>
     <string name="editor_outdated">Update the Unity package</string>
     <string name="editor_outdated_detail">This app is newer than the package in your project.</string>
-    <string name="phone_facts">Android %1$s  ·  %2$d Hz</string>
+    <string name="phone_facts" translatable="false">Android %1$s  ·  %2$d Hz</string>
     <string name="no_low_latency">This phone has no low-latency video decoder, so the picture may lag a little.</string>
     <string name="power_save">Power saving is on. It can slow down the picture.</string>
     <string name="slow_display">The display runs at %1$d Hz instead of %2$d Hz.</string>

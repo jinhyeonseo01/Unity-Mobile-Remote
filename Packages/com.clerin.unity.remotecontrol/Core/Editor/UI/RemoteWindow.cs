@@ -20,12 +20,13 @@ namespace Clerin.UnityRemote
         /// <summary>Fewer say little: the first frames of a stream are slow.</summary>
         const int k_EnoughFrames = 30;
 
-        Label m_Title, m_Detail, m_Waiting, m_Stats, m_VideoSummary, m_Facts;
+        Label m_Title, m_Detail, m_Waiting, m_Stats, m_VideoSummary, m_Facts, m_WifiNote;
+        Toggle m_Wifi;
         PopupField<string> m_Phones;
         IReadOnlyList<Phone> m_ShownPhones;
         Foldout m_Environment;
         VisualElement m_Problems, m_Custom;
-        Button m_Action;
+        Button m_Action, m_WifiHelp;
         string m_ShownProblems;
         double m_NextCheck, m_NextStats;
 
@@ -68,6 +69,7 @@ namespace Clerin.UnityRemote
             m_Phones.RegisterValueChangedCallback(e => RemoteHost.ChoosePhone(e.newValue));
             root.Add(m_Phones);
             root.Add(m_Action);
+            AddWifi(root);
             root.Add(m_Stats);
             AddEnvironment(root);
             AddVideoSettings(root);
@@ -86,6 +88,31 @@ namespace Clerin.UnityRemote
                 RemoteSettings.MatchQuality, v => RemoteSettings.MatchQuality = v));
             root.schedule.Execute(Refresh).Every(250);
             Refresh();
+        }
+
+        void AddWifi(VisualElement root)
+        {
+            m_Wifi = new Toggle("Also use over Wi-Fi")
+            {
+                tooltip = "Connects to this phone by itself when it is not on a cable. The phone needs Android 11 and wireless debugging. " +
+                    "The picture is less smooth than over a cable.",
+                style = { marginTop = 10 },
+            };
+            m_Wifi.RegisterValueChangedCallback(e =>
+            {
+                if (RemoteHost.Phone is { Id: { Length: > 0 } id })
+                    RemoteHost.UseWifi(id, e.newValue);
+                Refresh();
+            });
+            m_WifiNote = new Label { style = { marginLeft = 3, opacity = 0.7f, whiteSpace = WhiteSpace.Normal } };
+            m_WifiHelp = new Button(() => Task.Run(RemoteHost.Phone.ShowDeveloperOptions))
+            {
+                text = "Show developer options on the phone",
+                style = { marginLeft = 0, marginRight = 0, marginTop = 4 },
+            };
+            root.Add(m_Wifi);
+            root.Add(m_WifiNote);
+            root.Add(m_WifiHelp);
         }
 
         void AddEnvironment(VisualElement root)
@@ -179,6 +206,32 @@ namespace Clerin.UnityRemote
             m_Phones.SetValueWithoutNotify(link.Id);
         }
 
+        /// <summary>For the current phone, and for the last one while there is none.</summary>
+        void RefreshWifi(PhoneLink link)
+        {
+            var known = !string.IsNullOrEmpty(link?.Id) && RemoteHost.Wifi != null;
+            m_Wifi.style.display = known ? DisplayStyle.Flex : DisplayStyle.None;
+            var status = known ? RemoteHost.Wifi.Status(link.Id) : WifiStatus.Off;
+            m_Wifi.SetValueWithoutNotify(status != WifiStatus.Off);
+            var gone = link?.Status == PhoneStatus.NoPhone;
+            m_WifiNote.text = status switch
+            {
+                WifiStatus.Searching => "Looking for the phone…",
+                WifiStatus.Connected when !link.IsWireless && !gone => "Wi-Fi is ready. You can unplug the cable.",
+                WifiStatus.AndroidTooOld => "This phone is too old for it: wireless debugging needs Android 11.",
+                WifiStatus.SwitchedOff => "Turn on Wireless debugging in the phone's developer options. The rest happens by itself.",
+                WifiStatus.NotFound when gone => "The phone is not on this network, or its wireless debugging is off. Android may turn that off " +
+                    "when the phone restarts or changes the network.",
+                WifiStatus.NotFound => "The phone is not visible on this network. Connect it to the same one as this computer. " +
+                    "Some company and guest networks keep devices apart; use the cable there.",
+                WifiStatus.Refused => "The phone did not let this computer in. Unplug the cable, plug it in again and choose " +
+                    "\"Always allow from this computer\".",
+                _ => "",
+            };
+            m_WifiNote.style.display = m_WifiNote.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
+            m_WifiHelp.style.display = status == WifiStatus.SwitchedOff ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         string PhoneName(string id)
         {
             if (m_ShownPhones?.FirstOrDefault(p => p.Id == id) is not { } phone)
@@ -234,6 +287,7 @@ namespace Clerin.UnityRemote
             var (title, detail, action) = RemoteHost.Status switch
             {
                 RemoteStatus.AdbMissing => ("Android tools not found", "Install Android Build Support in the Unity Hub.", null),
+                RemoteStatus.NoPhone when RemoteSettings.WifiPhones.Length > 0 => ("Looking for your phone", "Turn on its wireless debugging, or connect it by USB.", null),
                 RemoteStatus.NoPhone => ("Connect a phone by USB", "Turn on USB debugging in the phone's developer options.", null),
                 RemoteStatus.Unauthorized => ("Allow USB debugging", "Confirm the message on the phone.", null),
                 RemoteStatus.AppMissing => (phone.Model, "The Unity Remote app is not installed.", "Install app"),
@@ -253,6 +307,7 @@ namespace Clerin.UnityRemote
             m_Action.style.display = action == null ? DisplayStyle.None : DisplayStyle.Flex;
 
             RefreshPhones(phone);
+            RefreshWifi(phone);
             RefreshVideoSettings();
             if (EditorApplication.timeSinceStartup >= m_NextCheck)
             {

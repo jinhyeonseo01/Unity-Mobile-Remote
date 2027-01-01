@@ -142,6 +142,31 @@ namespace Clerin.UnityRemote
             return devices;
         }
 
+        /// <summary>The names under which phones with wireless debugging announce themselves; adb connects to them by name.</summary>
+        public List<string> WirelessPhones()
+        {
+            const string type = "_adb-tls-connect._tcp";
+            var names = new List<string>();
+            foreach (var line in Ask("host:mdns:services", 1500).Split('\n'))
+            {
+                var fields = line.Split('\t');
+                if (fields.Length > 1 && fields[1].StartsWith(type))
+                    names.Add($"{fields[0]}.{type}");
+            }
+            return names;
+        }
+
+        /// <summary>A request to adb itself that is answered with text.</summary>
+        /// <param name="opened">Gets the connection, which can be closed on another thread to stop waiting.</param>
+        public string Ask(string request, int timeoutMs, Action<TcpClient> opened = null)
+        {
+            using var client = Connect();
+            opened?.Invoke(client);
+            client.ReceiveTimeout = client.SendTimeout = timeoutMs;
+            Request(client.GetStream(), request);
+            return ReadText(client.GetStream());
+        }
+
         public void Reverse(string serial, string deviceSocket, int hostPort)
         {
             using var client = OpenDevice(serial, 3000);

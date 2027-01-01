@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="waiting">正在等待 Unity 编辑器</string>
+    <string name="waiting_detail">请用 USB 连接这部手机，并在 Unity 中打开项目。</string>
+    <string name="connected">已连接到 %1$s</string>
+    <string name="press_play">请在编辑器中按下 Play。</string>
+    <string name="starting">正在启动画面…</string>
+    <string name="paused">已暂停</string>
+    <string name="editor_busy">编辑器正忙…</string>
+    <string name="view_hidden">编辑器中的游戏画面被其他标签页遮住了。</string>
+    <string name="back_to_close">再按一次返回键将关闭应用</string>
+    <string name="app_outdated">请更新此应用</string>
+    <string name="app_outdated_detail">在编辑器中打开 Window &gt; Unity Remote，然后点击 Update app。</string>
+    <string name="editor_outdated">请更新 Unity 包</string>
+    <string name="editor_outdated_detail">此应用的版本比项目中的包更新。</string>
+    <string name="no_low_latency">这部手机没有低延迟视频解码器，画面可能会略有延迟。</string>
+    <string name="power_save">省电模式已开启，画面可能会变慢。</string>
+    <string name="slow_display">屏幕正以 %1$d Hz 运行，而不是 %2$d Hz。</string>
+</resources>

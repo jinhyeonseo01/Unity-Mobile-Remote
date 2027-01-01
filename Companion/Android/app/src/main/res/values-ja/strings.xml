@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="waiting">Unity エディターを待っています</string>
+    <string name="waiting_detail">USB で接続し、Unity でプロジェクトを開いてください。</string>
+    <string name="connected">%1$s に接続しました</string>
+    <string name="press_play">エディターで Play を押してください。</string>
+    <string name="starting">映像を開始しています…</string>
+    <string name="paused">一時停止中</string>
+    <string name="editor_busy">エディターが処理中です…</string>
+    <string name="view_hidden">エディターでゲーム画面が別のタブに隠れています。</string>
+    <string name="back_to_close">もう一度「戻る」を押すとアプリを終了します</string>
+    <string name="app_outdated">アプリを更新してください</string>
+    <string name="app_outdated_detail">エディターの Window &gt; Unity Remote で Update app を押してください。</string>
+    <string name="editor_outdated">Unity パッケージを更新してください</string>
+    <string name="editor_outdated_detail">このアプリは、プロジェクトのパッケージより新しいバージョンです。</string>
+    <string name="no_low_latency">この端末には低遅延の映像デコーダーがないため、映像が少し遅れることがあります。</string>
+    <string name="power_save">省電力モードがオンです。映像が遅くなることがあります。</string>
+    <string name="slow_display">画面が %2$d Hz ではなく %1$d Hz で動作しています。</string>
+</resources>

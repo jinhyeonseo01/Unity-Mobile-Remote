@@ -76,7 +76,7 @@ Pick a preset, or choose **Custom** and set the resolution, frame rate and bitra
 
 Sound adds about 1.5 Mbps to any of these. It is heard about 35 ms after the matching picture and does not slow the picture down.
 
-Over Wi-Fi, with Android's wireless debugging, it works as an experiment: about 28 ms at 1440 × 3120 and 120 fps, but with short stutters. See [the comparison with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
+Over Wi-Fi it works as an experiment, with one setting in the window: about 28 ms at 1440 × 3120 and 120 fps, but with short stutters. See [the comparison with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
 
 Every combination of resolution and frame rate, with automatic bitrate:
 
@@ -115,7 +115,7 @@ The frame stays on the graphics card until it is compressed. Input, video and so
 
 ## What's next
 
-Smoother Wi-Fi that you can set up in the window. The [plan](REDESIGN_PLAN.md) (Korean) has the details.
+Smoother Wi-Fi. The [plan](REDESIGN_PLAN.md) (Korean) has the details.
 
 ## License
 

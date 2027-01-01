@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Clerin.UnityRemote.PlayMode;
@@ -29,6 +31,7 @@ namespace Clerin.UnityRemote
         // Exist as long as the editor's scripts.
         static RemoteServer s_Server;
         static PhoneLink s_Phone;
+        static WifiLink s_Wifi;
         static Heartbeat s_Heartbeat;
         static AppFile s_App;
         static Task s_Install;
@@ -67,6 +70,9 @@ namespace Clerin.UnityRemote
 
         /// <summary>The adb side: which phones there are, and whether the current one has the app. Null before the first update.</summary>
         public static PhoneLink Phone => s_Phone;
+
+        /// <summary>Connects to phones over Wi-Fi. Null before the first update and without adb.</summary>
+        public static WifiLink Wifi => s_Wifi;
 
         /// <summary>Null unless the game plays on a phone.</summary>
         public static VideoStream Video => s_Video;
@@ -119,8 +125,13 @@ namespace Clerin.UnityRemote
             s_Server = new RemoteServer(SessionState.GetInt(k_PortKey, 0), package.version, PlayerSettings.productName, Serve);
             SessionState.SetInt(k_PortKey, s_Server.Port);
             if (!SessionState.GetBool(k_NoPhoneKey, false))
-                s_Phone = new PhoneLink(new AdbClient(), AdbClient.FindExecutable(), s_Server.Port, RemoteSettings.Phone,
+            {
+                var adb = new AdbClient();
+                var phone = s_Phone = new PhoneLink(adb, AdbClient.FindExecutable(), s_Server.Port, RemoteSettings.Phone,
                     SessionState.GetString(k_PhoneKey, null), () => s_Session != null, PhoneMoved);
+                if (phone.Status != PhoneStatus.AdbMissing)
+                    s_Wifi = new WifiLink(adb, () => phone.Routes, RemoteSettings.WifiPhones);
+            }
             s_Heartbeat = new Heartbeat(() => s_Session);
             OnPlayModeChanged(EditorApplication.isPlaying ? PlayModeStateChange.EnteredPlayMode : PlayModeStateChange.EnteredEditMode);
         }
@@ -154,6 +165,13 @@ namespace Clerin.UnityRemote
             s_Phone?.Choose(id);
         }
 
+        /// <summary>Connects to this phone over Wi-Fi from now on, whenever it is not on a cable, or no longer.</summary>
+        public static void UseWifi(string id, bool use)
+        {
+            RemoteSettings.WifiPhones = RemoteSettings.WifiPhones.Where(p => p != id).Concat(use ? new[] { id } : Array.Empty<string>()).ToArray();
+            s_Wifi?.Use(id, use);
+        }
+
         static void Stop(bool closeTunnel)
         {
             EndPlay();
@@ -161,6 +179,8 @@ namespace Clerin.UnityRemote
             s_Heartbeat = null;
             s_Server?.Dispose();
             s_Server = null;
+            s_Wifi?.Dispose();
+            s_Wifi = null;
             if (s_Phone != null)
                 SessionState.SetString(k_PhoneKey, s_Phone.Id ?? "");
             s_Phone?.Dispose(closeTunnel);

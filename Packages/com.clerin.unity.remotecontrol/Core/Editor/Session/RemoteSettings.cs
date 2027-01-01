@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 
 namespace Clerin.UnityRemote
@@ -42,6 +43,13 @@ namespace Clerin.UnityRemote
         {
             get => EditorPrefs.GetString(k_Prefix + "Phone");
             set => EditorPrefs.SetString(k_Prefix + "Phone", value);
+        }
+
+        /// <summary>Serial numbers of the phones that the editor also connects to over Wi-Fi.</summary>
+        public static string[] WifiPhones
+        {
+            get => EditorPrefs.GetString(k_Prefix + "WifiPhones").Split(',', StringSplitOptions.RemoveEmptyEntries);
+            set => EditorPrefs.SetString(k_Prefix + "WifiPhones", string.Join(",", value));
         }
 
         /// <summary>Which editor view takes the phone's shape during Play Mode.</summary>

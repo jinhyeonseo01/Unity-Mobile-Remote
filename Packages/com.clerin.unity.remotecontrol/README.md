@@ -42,7 +42,7 @@ Menu names differ a little between manufacturers.
 2. Press **Install app**. The app is installed and opens on the phone.
 3. Press **Play**. The game appears on the phone.
 
-The app (about 0.7 MB) is downloaded from this repository's GitHub releases the first time, so the PC needs an internet connection then. When a newer app is available, the window offers **Update app**.
+The app (about 0.7 MB) is downloaded from this repository's GitHub releases the first time, so the PC needs an internet connection then. When a newer app is available, the window offers **Update app**. The app follows the phone's language: English, Korean, Japanese or Simplified Chinese, and English for all others.
 
 From then on, just open the app on the phone and press Play. If you unplug the cable and plug it in again, the phone reconnects by itself.
 
@@ -141,26 +141,26 @@ What changing only the bitrate does, at 1080 and 60 fps with the busy scene:
 
 ### Over Wi-Fi (experimental)
 
-The editor also uses a phone that `adb` reaches through Android's wireless debugging (Android 11 or newer). The window cannot set this up yet, so it takes a few commands:
+Set it up once, with the cable connected. The phone needs Android 11 or newer.
 
 1. Connect the phone and the PC to the same network.
-2. On the phone, open **Settings > Developer options > Wireless debugging** and turn it on. It shows an **IP address & Port**.
-3. In PowerShell, go to the `adb` that comes with Unity and connect to that address. `<Unity>` is the folder of your editor version.
+2. In the window, turn on **Also use over Wi-Fi**.
+3. If the window asks for it, turn on **Wireless debugging** on the phone. **Show developer options on the phone** takes you to the right place.
+4. When the window says **Wi-Fi is ready**, unplug the cable.
 
-   ```powershell
-   cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
-   .\adb connect 192.168.1.20:37000
-   ```
+From now on the editor finds this phone by itself, also after you restart the editor. Plug the cable in and it is used again. Other phones on the network are left alone.
 
-4. If this fails because the phone does not know the PC yet, tap **Pair device with pairing code** on the phone. Run `adb pair` with the address shown there, which has a different port, and type the code. Then repeat step 3. A PC that you already allowed over USB usually needs no pairing.
+- **The phone is no longer found**: Android may turn wireless debugging off when the phone restarts or changes the network. Turn it on again; the editor does the rest.
+- **The phone is never found**: company and guest networks often keep devices apart. Use the cable there.
+- **Stop using Wi-Fi**: turn **Also use over Wi-Fi** off. Turn wireless debugging off as well when you no longer need it, and use it only on networks you trust.
 
-   ```powershell
-   .\adb pair 192.168.1.20:42000
-   ```
+If the window does not manage to connect, you can do it by hand. The addresses are shown on the phone under **Wireless debugging**; the one for `pair` appears after **Pair device with pairing code** and has a different port. `<Unity>` is the folder of your editor version.
 
-5. Unplug the cable if it is connected, and open the app on the phone. The window now says **over Wi-Fi**.
-
-The port changes when wireless debugging is turned off and on. If the phone is no longer found, repeat step 3 with the address shown then. Turn wireless debugging off when you no longer need it, and use it only on networks you trust.
+```powershell
+cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
+.\adb pair 192.168.1.20:42000
+.\adb connect 192.168.1.20:37000
+```
 
 | 1440 × 3120 at 120 fps | Cable | Wi-Fi |
 |---|---|---|
@@ -212,7 +212,6 @@ This protection and this section will be removed when Unity has fixed the bug. T
 ## Not supported
 
 - iPhones and the macOS and Linux editors
-- Setting up Wi-Fi in the window. [Wireless debugging](#over-wi-fi-experimental) works as an experiment
 - Several phones at once. If more than one is connected, only one is used
 - The old `Input.touches` and `Input.GetTouch`
 - Keyboards that code opens with `TouchScreenKeyboard.Open`, and `TouchScreenKeyboard.area` and `visible`
