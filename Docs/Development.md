@@ -17,7 +17,8 @@ Native/Encoder/     Encoder source and its test program
 .github/workflows/  Releases
 Tools/              Shared by the build scripts
 Docs/               Development documents
-Assets/, ProjectSettings/  An empty project for working on the package
+Assets/RemoteDemo/  The demo scene, the same as the sample
+Assets/, ProjectSettings/  The project for working on the package
 ```
 
 ## Setup
@@ -25,7 +26,7 @@ Assets/, ProjectSettings/  An empty project for working on the package
 - Unity 6000.7.1f1 with Android Build Support. It brings the JDK, SDK and Gradle that the app build needs.
 - Only for changing the encoder: the Visual Studio C++ tools and CMake 3.24 or newer.
 
-`Assets` has no scene at first. Import the **Remote Demo** sample from the Package Manager. `Assets/Samples` is not in git, so **after changing the sample, copy it back to `Samples~/RemoteDemo`.** Keep the sample scripts ordinary game code that does not reference the package.
+The demo scene is in `Assets/RemoteDemo`; a fresh copy of the project opens it by itself. People who install the package get it as the **Remote Demo** sample, so **after changing the demo, copy its files to `Samples~/RemoteDemo`.** A test fails while the two differ. Do not import the sample into this project: both use the same asset IDs. Keep the sample scripts ordinary game code that does not reference the package.
 
 ## Building the app
 
@@ -62,7 +63,7 @@ The first measures latency and bitrate and saves the video (the file name is opt
 
 ## Tests
 
-- Editor: EditMode in **Window > General > Test Runner**. Covers the protocol bytes, splitting touches, flow control, clocks, screen orientation, finding phones, two editors sharing one, and choosing the app to install.
+- Editor: EditMode in **Window > General > Test Runner**. Covers the protocol bytes, splitting touches, flow control, clocks, screen orientation, finding phones, two editors sharing one, choosing the app to install, and the demo being the same as the sample.
 - App: `build.ps1` runs them.
 
 Check on a phone what automatic tests cannot tell.
