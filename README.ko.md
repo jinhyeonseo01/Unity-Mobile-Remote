@@ -147,9 +147,9 @@ flowchart LR
 | 문서 | 내용 |
 |---|---|
 | [사용 설명서](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md) | 준비, 설정, 문제 해결, 지원하지 않는 것 |
-| [개발 가이드](Docs/Development.md) | 앱과 인코더 빌드, 테스트, 배포 |
-| [구조](Docs/Architecture.md) | 각 부분이 맞물리는 방식 |
-| [프로토콜](Docs/Protocol.md) | 에디터와 휴대폰이 주고받는 모든 메시지 |
+| [개발 가이드](Docs/Development.md) | 앱과 인코더 빌드, 테스트, 배포 (영어) |
+| [구조](Docs/Architecture.md) | 각 부분이 맞물리는 방식 (영어) |
+| [프로토콜](Docs/Protocol.md) | 에디터와 휴대폰이 주고받는 모든 메시지 (영어) |
 
 ## 다음 계획
 

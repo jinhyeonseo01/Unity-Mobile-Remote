@@ -147,9 +147,9 @@ flowchart LR
 | 文档 | 内容 |
 |---|---|
 | [使用指南](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md) | 准备、设置、故障排除和限制 |
-| [开发指南](Docs/Development.md) | 构建应用和编码器、测试、发布（韩语） |
-| [架构](Docs/Architecture.md) | 各部分如何配合（韩语） |
-| [协议](Docs/Protocol.md) | 编辑器与手机之间的所有消息（韩语） |
+| [开发指南](Docs/Development.md) | 构建应用和编码器、测试、发布（英语） |
+| [架构](Docs/Architecture.md) | 各部分如何配合（英语） |
+| [协议](Docs/Protocol.md) | 编辑器与手机之间的所有消息（英语） |
 
 ## 后续计划
 

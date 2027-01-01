@@ -1,54 +1,54 @@
-# 개발 가이드
+# Development guide
 
-구조는 [Architecture.md](Architecture.md), 메시지 형식은 [Protocol.md](Protocol.md), 계획과 진행 상황은 [REDESIGN_PLAN.md](../REDESIGN_PLAN.md)에 있다.
+[Architecture.md](Architecture.md) describes the structure, [Protocol.md](Protocol.md) the messages, and [REDESIGN_PLAN.md](../REDESIGN_PLAN.md) the plan and progress (Korean).
 
-## 저장소
+## Repository
 
 ```
 Packages/com.clerin.unity.remotecontrol/
-  Core/Editor/      패키지 코드
-  Core/PlayMode/    프레임 알림용 MonoBehaviour 하나
-  Core/Plugins/     빌드한 인코더 DLL
-  Core/Tests/       에디터 테스트
-  Companion~/       직접 빌드한 앱(UnityRemote.apk, git 제외)
-  Samples~/         샘플
-Companion/Android/  앱 소스
-Native/Encoder/     인코더 소스와 시험 프로그램
-.github/workflows/  배포
-Tools/              빌드 스크립트가 함께 쓰는 것
-Docs/               개발 문서
-Assets/, ProjectSettings/  패키지를 개발할 때 쓰는 빈 프로젝트
+  Core/Editor/      Package code
+  Core/PlayMode/    Small MonoBehaviours that report frames and sound
+  Core/Plugins/     The built encoder DLL
+  Core/Tests/       Editor tests
+  Companion~/       An app you built yourself (UnityRemote.apk, not in git)
+  Samples~/         Samples
+Companion/Android/  App source
+Native/Encoder/     Encoder source and its test program
+.github/workflows/  Releases
+Tools/              Shared by the build scripts
+Docs/               Development documents
+Assets/, ProjectSettings/  An empty project for working on the package
 ```
 
-## 준비
+## Setup
 
-- Unity 6000.7.1f1과 Android Build Support. 앱 빌드에 필요한 JDK, SDK, Gradle이 함께 들어 있다.
-- 인코더를 고칠 때만: Visual Studio의 C++ 도구와 CMake 3.24 이상.
+- Unity 6000.7.1f1 with Android Build Support. It brings the JDK, SDK and Gradle that the app build needs.
+- Only for changing the encoder: the Visual Studio C++ tools and CMake 3.24 or newer.
 
-처음 열면 `Assets`에 씬이 없다. Package Manager에서 **Remote Demo** 샘플을 가져온다. `Assets/Samples`는 git에 올리지 않으므로, **샘플을 고쳤으면 `Samples~/RemoteDemo`에 다시 복사한다.** 샘플 스크립트는 패키지를 참조하지 않는 평범한 게임 코드로 유지한다.
+`Assets` has no scene at first. Import the **Remote Demo** sample from the Package Manager. `Assets/Samples` is not in git, so **after changing the sample, copy it back to `Samples~/RemoteDemo`.** Keep the sample scripts ordinary game code that does not reference the package.
 
-## 앱 빌드
+## Building the app
 
 ```powershell
 Companion/Android/build.ps1
 ```
 
-Unity는 이 프로젝트의 버전에 맞춰 Unity Hub의 설치 위치에서 찾는다(`Tools/FindUnity.ps1`). 다른 곳에 있으면 `-Editor "<Unity 폴더>/Editor"`를 붙이거나 환경 변수 `UNITY_EDITOR`에 적는다. 단위 테스트까지 돌리고 APK를 `Companion~`에 넣는다. `-SkipTests`로 테스트를 건너뛸 수 있다.
+The script looks for this project's Unity version where Unity Hub installs it (`Tools/FindUnity.ps1`). If yours is elsewhere, add `-Editor "<Unity folder>/Editor"` or set the environment variable `UNITY_EDITOR`. It runs the unit tests and puts the APK into `Companion~`. `-SkipTests` skips the tests.
 
-- **`Companion~/UnityRemote.apk`가 있으면 에디터는 항상 이 파일을 설치한다.** 휴대폰의 앱과 다르면 창에 **Update app**이 나오므로, 빌드하고 누르기만 하면 된다. 이 파일은 git에 올라가지 않는다. 배포된 앱으로 시험하려면 파일을 지운다.
-- 파일이 없으면 GitHub의 **최신 릴리즈**에서 앱을 받아 프로젝트의 `Library/UnityRemote`에 두고 계속 쓴다. 릴리즈의 `app.json`에 앱의 버전, 해시, 통신 규격이 있다. 최신 앱이 지금 패키지와 통신할 수 없을 만큼 새것이면 패키지와 같은 버전의 릴리즈에서 받는다. 휴대폰에 앱이 있고 창이 열려 있으면 새 릴리즈가 있는지 한 시간에 한 번까지만 확인한다.
-- 앱의 버전은 `package.json`의 버전을 그대로 쓴다. 따로 적는 곳은 없다.
-- 서명은 빌드한 PC의 디버그 키를 쓴다. **배포된 앱과 키가 달라서 서로 덮어 설치할 수 없다.** 오갈 때는 휴대폰의 앱을 먼저 지운다. 배포용 키로 빌드하려면 `~/.gradle/gradle.properties`에 `unityRemoteKeystore`(파일 경로)와 `unityRemoteKeystorePassword`를 적는다.
+- **While `Companion~/UnityRemote.apk` exists, the editor always installs that file.** When it differs from the app on the phone, the window shows **Update app**, so you only need to build and click. The file is not in git. Delete it to test with the released app.
+- Without that file, the editor downloads the app from the **newest GitHub release** and keeps it in the project's `Library/UnityRemote`. The release's `app.json` holds the app's version, hash and protocol. If the newest app is too new to talk to this package, the editor uses the release with the package's own version. While the window is open and a phone with the app is connected, it looks for a newer release at most once an hour.
+- The app takes its version from `package.json`. It is written nowhere else.
+- The build is signed with your PC's debug key. **The released app has a different key, so neither can be installed over the other.** Uninstall the app from the phone when switching. To build with the release key, put `unityRemoteKeystore` (file path) and `unityRemoteKeystorePassword` into `~/.gradle/gradle.properties`.
 
-## 인코더 빌드
+## Building the encoder
 
 ```powershell
 Native/Encoder/build.ps1
 ```
 
-D3D12와 D3D11에서 시험까지 하고 DLL을 `Core/Plugins/x86_64`에 넣는다. 열려 있는 에디터는 다시 시작한 뒤부터 새 DLL을 쓴다. 그래서 **DLL의 함수와 구조체 모양을 바꾸면 에디터를 다시 시작할 때까지 새 C# 코드와 맞지 않는다.**
+This also tests the encoder on D3D12 and D3D11, then puts the DLL into `Core/Plugins/x86_64`. An open editor uses the new DLL only after a restart. So **when you change the DLL's functions or structs, it does not match the new C# code until you restart the editor.**
 
-휴대폰과 Unity 없이 인코더만 시험할 수 있다.
+You can test the encoder alone, without a phone or Unity.
 
 ```powershell
 Native/Encoder/build/Release/encoder_test d3d12 1080 2340 60 5 24000000 out.h264
@@ -58,67 +58,71 @@ Native/Encoder/build/Release/encoder_test d3d12 1080 2340 60 5 24000000 out.h264
 Native/Encoder/build/Release/encoder_test restart d3d12 1080 2340 20
 ```
 
-첫 번째는 지연과 비트레이트를 재고 영상을 파일로 저장한다(파일 이름은 생략 가능). 두 번째는 인코더를 반복해서 다시 만들며 메모리가 늘지 않는지 본다. `d3d11`도 확인한다.
+The first measures latency and bitrate and saves the video (the file name is optional). The second recreates the encoder again and again to see whether memory grows. Check `d3d11` too.
 
-## 테스트
+## Tests
 
-- 에디터: **Window > General > Test Runner**의 EditMode. 프로토콜 바이트, 터치 나누기, 흐름 제어, 시계, 화면 방향을 검사한다.
-- 앱: `build.ps1`이 함께 돌린다.
+- Editor: EditMode in **Window > General > Test Runner**. Covers the protocol bytes, splitting touches, flow control, clocks, screen orientation, finding phones and choosing the app to install.
+- App: `build.ps1` runs them.
 
-자동 테스트로 알 수 없는 것은 휴대폰으로 확인한다.
+Check on a phone what automatic tests cannot tell.
 
-1. Play 시작과 종료. 끝난 뒤 보기, 기기, 품질이 원래대로 돌아오는지.
-2. 탭, 드래그, 두 손가락. 휴대폰을 네 방향으로 돌리기.
-3. 케이블을 뺐다 꽂기. 앱을 나갔다 돌아오기.
-4. 입력 필드에 한글 입력.
-5. 창의 지연 표시. 캡처부터 표시까지 중앙값 35ms 이하(60Hz 휴대폰은 45ms).
+1. Start and stop Play. Afterwards the view, device and quality level are back to what they were.
+2. Tap, drag, two fingers. Turn the phone all four ways.
+3. Unplug the cable and plug it in again. Leave the app and return.
+4. Type into an input field, including a language composed from several keys, such as Korean.
+5. The latency shown in the window. The median from capture to display is at most 35 ms (45 ms on a 60 Hz phone).
 
-## 지킬 것
+## Rules
 
-- 사용자가 읽는 글(두 README, 창, 앱의 기본 문구)은 영어로, `Docs`와 계획은 한국어로 쓴다. 앱에는 한국어, 일본어, 중국어(간체) 문구도 함께 둔다(`values-ko`, `values-ja`, `values-zh`). 문구를 더하거나 고치면 모두 함께 고친다. 빠진 것은 `TranslationTest`가 찾는다.
-- 두 README는 영어가 원본이고 한국어, 일본어, 중국어(간체) 번역이 있다(저장소 첫 화면은 `README.<언어>.md`, 패키지는 `Documentation~/README.<언어>.md`). 영어를 고치면 번역도 함께 고친다.
-- Play 중에는 `AssetDatabase.SaveAssets`를 부르지 않는다. 실행용으로 줄어든 품질 설정이 `ProjectSettings`에 저장되어 Mobile 단계가 사라진 적이 있다.
-- 사용자의 프로젝트에 파일을 만들지 않고 설정도 바꾸지 않는다. Play 동안 바꾼 것은 끝나면 되돌린다.
-- 게임 빌드에 아무것도 넣지 않는다.
-- Unity 내부 API는 [Architecture.md의 표](Architecture.md#unity-내부에-기대는-곳)에 있는 파일에서만 쓰고, 없어졌을 때의 대안을 둔다.
-- 프레임을 쌓아 두지 않는다.
-- 게임 탭을 가린 채 Play를 오래 두지 않는다. Unity 문제로 메모리가 빠르게 늘 수 있다.
+- Write everything for users and the documents in `Docs` in English. The plan stays Korean. The app also has Korean, Japanese and Simplified Chinese texts (`values-ko`, `values-ja`, `values-zh`). Change all of them together; `TranslationTest` finds missing ones.
+- The English READMEs are the originals, with translations into Korean, Japanese and Simplified Chinese (`README.<language>.md` for the repository's front page, `Documentation~/README.<language>.md` for the package). Change the translations along with the English.
+- Do not call `AssetDatabase.SaveAssets` during Play. It once saved the reduced quality settings of a running game to `ProjectSettings`, and the Mobile level was gone.
+- Do not create files or change settings in the user's project. Undo after Play whatever was changed for it.
+- Add nothing to game builds.
+- Use Unity's internal APIs only in the files listed in [Architecture.md](Architecture.md#where-it-relies-on-unity-internals), and have a fallback for when they are gone.
+- Do not queue up frames.
+- Do not leave Play running for long with the game's tab covered. A Unity bug can make memory grow quickly.
 
-## 새 버전 내기
+## Releasing a version
 
-1. 인코더를 고쳤으면 DLL을 새로 빌드해 커밋한다. GitHub에서는 빌드하지 않는다.
-2. [재현 시험](UnityBug-CoveredGameView/README.md)을 다시 돌린다. 고쳐졌으면 `CoveredGameLimit.cs`와 `RemoteHost.Update`의 호출, README 8개의 안내(`Temporary: remove together with CoveredGameLimit.cs` 주석이 붙은 곳)를 지운다. 고쳐지지 않았으면 그대로 배포한다.
-3. 에디터 테스트와 휴대폰 확인을 하고 기본 브랜치에 올린다.
-4. `package.json`의 버전을 올려 커밋하고, 그 커밋에 같은 버전의 태그를 달아 올린다.
-
-   ```powershell
-   git tag v0.3.0; git push origin main v0.3.0
-   ```
-
-   GitHub의 **Actions > Release > Run workflow**에 버전을 적어도 된다. 이때는 버전 커밋과 태그도 자동으로 만든다.
-5. 새 프로젝트에 git 주소로 설치해 패키지 README만 보고 끝까지 따라가 본다.
-
-[release.yml](../.github/workflows/release.yml)이 하는 일: 태그와 `package.json`의 버전이 같은지 본다 → 앱을 테스트하고 빌드해 서명한다 → 릴리즈를 만들어 `UnityRemote.apk`와 `app.json`을 붙인다. 앱은 릴리즈마다 새로 빌드한다. 에디터는 항상 최신 릴리즈를 보므로, 릴리즈가 공개되는 순간 모든 사용자에게 새 앱이 안내된다. GitHub 웹에서 릴리즈를 먼저 만들면 앱이 붙기까지 몇 분 동안 새로 설치할 수 없으니 태그를 올리는 쪽을 쓴다. Secrets 같은 설정 때문에 실패했으면 고친 뒤 Actions에서 **Re-run jobs**를 누르고, 코드를 고쳐야 하면 태그를 지우고 새 커밋에 다시 단다. 버튼으로 실행해 마지막 단계만 실패했으면 Releases에서 초안을 직접 공개한다.
-
-- 저장소가 공개여야 한다. 비공개 저장소의 릴리즈는 에디터가 내려받지 못한다.
-- 기본 브랜치에 보호 규칙을 걸면 버튼으로 실행한 배포가 커밋을 올리지 못한다. 태그로 배포하거나, 규칙에서 GitHub Actions를 예외로 둔다.
-- 통신 규격이 바뀐 코드는 배포할 때 기본 브랜치에 합친다. 태그 없이 설치한 사용자는 기본 브랜치의 코드와 최신 릴리즈의 앱을 쓴다.
-- 저장소를 옮기거나 이름을 바꾸면 `AppFile.cs`의 `k_Releases`도 바꾼다.
-
-### 서명 키 (처음 한 번)
-
-키를 잃어버리거나 바꾸면 사용자는 앱을 지우고 다시 설치해야 한다. 키는 프로젝트의 `Signing` 폴더에 둔다. Git이 무시하는 폴더라 저장소에는 올라가지 않지만, 프로젝트를 지우거나 `git clean -x`를 하면 함께 사라진다. **키 파일과 비밀번호는 프로젝트 밖에도 두 곳 이상 보관한다.**
-
-1. 프로젝트 폴더에서 키를 만든다. 비밀번호를 물으면 새로 정해 적는다. 별칭 `unityremote`는 바꾸지 않는다.
+1. If you changed the encoder, build and commit the DLL. GitHub does not build it.
+2. Run the [bug reproduction](UnityBug-CoveredGameView/README.md) again. If Unity has fixed the bug, remove `CoveredGameLimit.cs`, its call in `RemoteHost.Update` and the notes in the eight READMEs (marked with the comment `Temporary: remove together with CoveredGameLimit.cs`). If not, release as it is.
+3. Run the editor tests, check on a phone, and push to the default branch.
+4. Raise the version in `package.json`, commit, and push a tag with the same version on that commit.
 
    ```powershell
-   & "<Unity 폴더>/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool.exe" -genkeypair -storetype PKCS12 -keystore "Signing/unityremote.keystore" -alias unityremote -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Unity Remote"
+   git tag v0.9.1; git push origin main v0.9.1
    ```
 
-2. 키 파일을 글자로 바꿔 클립보드에 넣는다.
+   Or enter the version in **Actions > Release > Run workflow** on GitHub, which also makes the version commit and the tag.
+5. Install the package from its git URL into a new project and follow the package README from start to end.
+
+What [release.yml](../.github/workflows/release.yml) does: it checks that the tag and `package.json` have the same version, tests, builds and signs the app, then creates the release with `UnityRemote.apk` and `app.json`. Every release gets a new build of the app.
+
+- The editor always looks at the newest release, so a new app is offered to all users as soon as its release is public.
+- Push a tag rather than creating the release on the GitHub website. There, nobody can install the app for the few minutes until it is attached.
+- If a run fails because of a setting such as a secret, fix it and choose **Re-run jobs** in Actions. If the code needs a fix, delete the tag and set it again on the new commit.
+- If a run started with the button fails only at its last step, publish the draft yourself under Releases.
+- The repository has to be public. The editor cannot download from the releases of a private one.
+- With a protection rule on the default branch, a release started with the button cannot push its commit. Release by tag, or exempt GitHub Actions in the rule.
+- Merge code with a changed protocol into the default branch only when releasing. Users who installed without a tag have the default branch's code and the newest release's app.
+- If the repository moves or is renamed, change `k_Releases` in `AppFile.cs`.
+
+### Signing key (once)
+
+If the key is lost or replaced, users have to uninstall the app and install it again. Keep the key in the project's `Signing` folder. Git ignores that folder, so the key never reaches the repository, but it is gone if you delete the project or run `git clean -x`. **Keep the key file and the password in at least two places outside the project as well.**
+
+1. Create the key from the project folder. Choose a new password when asked. Do not change the alias `unityremote`.
+
+   ```powershell
+   & "<Unity folder>/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool.exe" -genkeypair -storetype PKCS12 -keystore "Signing/unityremote.keystore" -alias unityremote -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Unity Remote"
+   ```
+
+2. Copy the key file to the clipboard as text.
 
    ```powershell
    [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/Signing/unityremote.keystore")) | Set-Clipboard
    ```
 
-3. GitHub 저장소의 **Settings > Secrets and variables > Actions**에 두 개를 추가한다: `ANDROID_KEYSTORE`에 클립보드의 내용, `ANDROID_KEYSTORE_PASSWORD`에 비밀번호.
+3. Add two secrets under **Settings > Secrets and variables > Actions** in the GitHub repository: `ANDROID_KEYSTORE` with the clipboard's content and `ANDROID_KEYSTORE_PASSWORD` with the password.

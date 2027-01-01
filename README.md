@@ -147,9 +147,9 @@ The frame stays on the graphics card until it is compressed. Input, video and so
 | Document | Contents |
 |---|---|
 | [User guide](Packages/com.clerin.unity.remotecontrol/README.md) | Setup, settings, troubleshooting and limits |
-| [Development guide](Docs/Development.md) | Building the app and the encoder, testing, releasing (Korean) |
-| [Architecture](Docs/Architecture.md) | How the parts fit together (Korean) |
-| [Protocol](Docs/Protocol.md) | Every message between the editor and the phone (Korean) |
+| [Development guide](Docs/Development.md) | Building the app and the encoder, testing, releasing |
+| [Architecture](Docs/Architecture.md) | How the parts fit together |
+| [Protocol](Docs/Protocol.md) | Every message between the editor and the phone |
 
 ## What's next
 

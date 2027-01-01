@@ -1,185 +1,185 @@
-# 프로토콜
+# Protocol
 
-프로토콜 번호 **1**, 지원하는 최소 번호 **1**.
+Protocol number **1**, lowest supported number **1**.
 
-정의는 세 곳에 있고 항상 함께 고친다: 패키지의 `Core/Editor/Protocol`, 앱의 `Protocol.kt`와 `Messages.kt`, 이 문서. 양쪽 테스트가 실제로 보내고 읽는 코드를 같은 바이트 예시로 검사한다(`ProtocolTests.cs`, `ProtocolTest.kt`).
+It is defined in three places that always change together: the package's `Core/Editor/Protocol`, the app's `Protocol.kt` and `Messages.kt`, and this document. Tests on both sides check the code that really sends and reads against the same example bytes (`ProtocolTests.cs`, `ProtocolTest.kt`).
 
-## 연결
+## Connection
 
-에디터는 127.0.0.1의 빈 TCP 포트에서 기다린다. adb가 휴대폰의 유닉스 소켓 `localabstract:com.clerin.unity.remote`를 그 포트로 잇는다(`adb reverse`). 휴대폰 쪽에 TCP를 쓰지 않는 이유는 지연 ACK 때문에 일부 프레임이 40ms씩 늦었기 때문이다.
+The editor listens on a free TCP port of 127.0.0.1. adb connects the phone's Unix socket `localabstract:com.clerin.unity.remote` to that port (`adb reverse`). The phone's side does not use TCP because delayed ACKs held up some frames by 40 ms.
 
-앱이 두 번 또는 세 번 접속한다.
+The app connects two or three times.
 
-1. **제어 소켓**(역할 0): 입력과 상태. 먼저 연결한다.
-2. **영상 소켓**(역할 1): 영상과 그 응답만. 제어 소켓과 같은 `clientId`를 보내야 한다. 맞는 제어 소켓이 없으면 에디터가 닫는다.
-3. **소리 소켓**(역할 2): 소리와 그 응답만. `STATE`의 소리 플래그가 켜져 있는 동안만 연결한다. `clientId` 규칙은 영상과 같다.
+1. **Control socket** (role 0): input and state. Connects first.
+2. **Video socket** (role 1): only video and the answers to it. It must send the same `clientId` as the control socket. Without a matching control socket, the editor closes it.
+3. **Sound socket** (role 2): only sound and the answers to it. Connected only while the sound flag in `STATE` is on. The same `clientId` rule applies as for video.
 
-새 제어 소켓이 연결되면 에디터는 이전 것을 닫는다.
+When a new control socket connects, the editor closes the earlier one.
 
-| 시간 제한 | 값 |
+| Time limit | Value |
 |---|---|
-| 첫 인사 | 3초 (양쪽) |
-| 에디터 → 앱 `PING` | 0.25초마다 |
-| 에디터가 응답 없는 앱을 끊음 | 3초 |
-| 앱이 조용한 에디터를 끊음 | 15초 (에디터가 중단점에서 멈출 수 있으므로 길다) |
-| 앱의 재시도 | 제어 0.4초, 영상과 소리 0.2초 |
+| Greeting | 3 s (both sides) |
+| `PING` from editor to app | every 0.25 s |
+| Editor drops an app that does not answer | 3 s |
+| App drops a silent editor | 15 s (long, because the editor may be stopped at a breakpoint) |
+| App retries | control 0.4 s, video and sound 0.2 s |
 
-## 메시지 형식
+## Message format
 
 ```
-[u16 종류][u32 내용 길이][내용]
+[u16 type][u32 content length][content]
 ```
 
-- 모든 숫자는 리틀 엔디언이다.
-- `str`은 `[u16 바이트 수][UTF-8]`이다.
-- 앱이 보내는 메시지의 내용은 64KiB, 에디터가 보내는 것은 16MiB까지다. 넘으면 연결을 끊는다. 입력 필드의 글은 32KiB에서 자른다.
-- 시각은 마이크로초이고 **보내는 쪽의 시계**를 따른다. 앱은 `System.nanoTime`, 에디터는 `QueryPerformanceCounter` 기준이다.
+- All numbers are little-endian.
+- `str` is `[u16 number of bytes][UTF-8]`.
+- The content of a message from the app is at most 64 KiB, from the editor at most 16 MiB. Anything larger ends the connection. Text of input fields is cut at 32 KiB.
+- Times are in microseconds on **the sender's clock**: `System.nanoTime` in the app, `QueryPerformanceCounter` in the editor.
 
-## 호환 규칙
+## Compatibility rules
 
-- 모르는 종류의 메시지는 건너뛴다.
-- 필드는 맨 뒤에만 추가한다. 받는 쪽은 남은 바이트를 무시한다. 새 필드를 읽기 전에는 남은 길이를 확인한다(예: `PING`의 멈춘 시간).
-- `HELLO`와 `HELLO_ACK`의 형식은 영구히 바꾸지 않는다. 버전이 달라도 이유를 표시할 수 있어야 한다.
-- 이 규칙으로 해결되지 않는 변경에서만 프로토콜 번호를 올린다. 양쪽의 [최소, 현재] 범위가 겹치면 연결한다. 연결 여부를 정할 때 패키지나 앱의 버전은 비교하지 않는다.
+- Skip messages of an unknown type.
+- Add fields only at the end. The receiver ignores remaining bytes. Before reading a new field, check how much is left (for example the standstill time in `PING`).
+- The formats of `HELLO` and `HELLO_ACK` never change. Even different versions must be able to show why they do not work together.
+- Raise the protocol number only for a change that these rules cannot handle. The two sides connect if their ranges [lowest, current] overlap. The versions of the package and the app play no part in that decision.
 
-## 첫 인사
+## Greeting
 
-모든 소켓이 이것으로 시작한다.
+Every socket begins with this.
 
-**HELLO (1)** 앱 → 에디터
+**HELLO (1)** app → editor
 
-| 형식 | 필드 |
+| Type | Field |
 |---|---|
 | u32 | `0x54524D43` |
-| u16 | 프로토콜 번호 |
-| u16 | 지원하는 최소 번호 |
-| u8 | 역할: 0 제어, 1 영상, 2 소리 |
-| u64 | `clientId`, 앱을 실행할 때마다 무작위 |
-| str | 앱 버전 |
+| u16 | Protocol number |
+| u16 | Lowest supported number |
+| u8 | Role: 0 control, 1 video, 2 sound |
+| u64 | `clientId`, random for each start of the app |
+| str | App version |
 
-**HELLO_ACK (2)** 에디터 → 앱
+**HELLO_ACK (2)** editor → app
 
-| 형식 | 필드 |
+| Type | Field |
 |---|---|
 | u32 | `0x54524D43` |
-| u16 | 프로토콜 번호 |
-| u16 | 지원하는 최소 번호 |
-| u8 | 결과: 0 정상, 1 앱이 오래됨, 2 패키지가 오래됨, 3 제어 소켓 없음(예약, 지금은 보내지 않음) |
-| str | 패키지 버전 |
-| str | 프로젝트 이름 |
+| u16 | Protocol number |
+| u16 | Lowest supported number |
+| u8 | Result: 0 fine, 1 app too old, 2 package too old, 3 no control socket (reserved, not sent at present) |
+| str | Package version |
+| str | Project name |
 
-결과가 0이 아니면 에디터가 소켓을 닫는다.
+If the result is not 0, the editor closes the socket.
 
-## 제어 소켓: 앱 → 에디터
+## Control socket: app → editor
 
-연결하면 앱이 `DEVICE_INFO`와 `ENVIRONMENT`를 먼저 보내고, 값이 바뀔 때마다 다시 보낸다.
+After connecting, the app first sends `DEVICE_INFO` and `ENVIRONMENT`, and sends them again whenever a value changes.
 
-**DEVICE_INFO (10)** 지금 들고 있는 방향 기준
+**DEVICE_INFO (10)**, for the way the phone is being held
 
-| 형식 | 필드 |
+| Type | Field |
 |---|---|
-| i32 × 2 | 너비, 높이(픽셀) |
+| i32 × 2 | Width, height (pixels) |
 | f32 | DPI |
-| f32 | 화면의 최고 주사율 |
-| u8 | 방향: 0 세로, 1 왼쪽 가로, 2 거꾸로, 3 오른쪽 가로 |
-| i32 × 4 | 컷아웃을 피하는 여백: 왼쪽, 위, 오른쪽, 아래 |
-| u8 | 컷아웃 수. 이어서 하나마다 i32 × 4: 왼쪽, 위, 오른쪽, 아래 좌표 |
-| str × 3 | 제조사, 모델, OS |
-| i32 | 메모리(MB) |
-| str × 2 | GPU(지금은 빈 문자열), 디코더 이름 |
-| u8 | 저지연 디코더 여부 |
-| f32 | 이 해상도에서 디코더가 보장하는 fps, 지원하지 않으면 0 |
+| f32 | The display's highest refresh rate |
+| u8 | Orientation: 0 portrait, 1 landscape left, 2 upside down, 3 landscape right |
+| i32 × 4 | Margins that avoid the cutouts: left, top, right, bottom |
+| u8 | Number of cutouts, then for each i32 × 4: left, top, right, bottom coordinates |
+| str × 3 | Manufacturer, model, OS |
+| i32 | Memory (MB) |
+| str × 2 | GPU (empty at present), decoder name |
+| u8 | Whether the decoder has low latency |
+| f32 | The fps the decoder guarantees at this resolution, 0 if not supported |
 
 **TOUCH (11)**
 
-| 형식 | 필드 |
+| Type | Field |
 |---|---|
-| i64 | 터치가 일어난 시각 |
-| u8 | 손가락 수. 이어서 하나마다 아래 필드 |
-| u8 | 손가락 번호 |
-| u8 | 단계: 1 시작, 2 이동, 3 끝, 4 취소 |
-| f32 × 2 | 위치. 영상의 왼쪽 위가 (0, 0), 오른쪽 아래가 (1, 1) |
-| f32 | 압력 |
-| f32 | 반지름, 영상 너비에 대한 비율 |
+| i64 | Time of the touch |
+| u8 | Number of fingers, then for each the fields below |
+| u8 | Finger number |
+| u8 | Phase: 1 began, 2 moved, 3 ended, 4 canceled |
+| f32 × 2 | Position. The video's top left is (0, 0), its bottom right (1, 1) |
+| f32 | Pressure |
+| f32 | Radius, as a fraction of the video's width |
 
-**SENSOR (12)**: u8 센서 번호, i64 시각, f32 × 4 값. 단위와 방향은 앱이 Unity에 맞춰 바꿔 보낸다.
+**SENSOR (12)**: u8 sensor number, i64 time, f32 × 4 values. The app converts units and directions to Unity's before sending.
 
-| 번호 | 센서 | 값 |
+| Number | Sensor | Values |
 |---|---|---|
-| 0 | 가속도 | x, y, z (g) |
-| 1 | 자이로 | x, y, z (rad/s) |
-| 2 | 중력 | x, y, z (g) |
-| 3 | 선형 가속도 | x, y, z (g) |
-| 4 | 자세 | 쿼터니언 x, y, z, w |
-| 5 | 지자기 | x, y, z (µT) |
-| 6 | 조도 | lx |
-| 7 | 근접 | cm |
+| 0 | Accelerometer | x, y, z (g) |
+| 1 | Gyroscope | x, y, z (rad/s) |
+| 2 | Gravity | x, y, z (g) |
+| 3 | Linear acceleration | x, y, z (g) |
+| 4 | Attitude | quaternion x, y, z, w |
+| 5 | Magnetic field | x, y, z (µT) |
+| 6 | Light | lx |
+| 7 | Proximity | cm |
 
-**나머지**
+**Others**
 
-| 종류 | 내용 |
+| Type | Content |
 |---|---|
-| KEY (13) | u8 키: 1 뒤로 가기. 빠르게 세 번 누르면 세 번째는 보내지 않고 앱을 끈다 |
-| PONG (14) | i64 `PING`에서 받은 시각, i64 앱의 시각 |
-| TEXT (15) | u32 필드 번호, u32 수정 번호, u8 상태(0 입력 중, 1 완료, 2 닫음), i32 커서 위치, str 글 전체 |
-| APP_STATE (16) | u8: 1이면 앱을 나감. 다시 연결되면 돌아온 것으로 본다. 뒤로 가기로 앱을 끌 때는 보내지 않으므로 게임이 멈추지 않는다 |
-| ENVIRONMENT (17) | str 언어 태그, u8 네트워크(0 없음, 1 이동통신, 2 근거리), u8 절전 모드, f32 지금의 주사율 |
+| KEY (13) | u8 key: 1 Back. On three quick presses, the third is not sent and closes the app instead |
+| PONG (14) | i64 time received in `PING`, i64 the app's time |
+| TEXT (15) | u32 field number, u32 revision number, u8 state (0 typing, 1 done, 2 closed), i32 cursor position, str the whole text |
+| APP_STATE (16) | u8: 1 when the user leaves the app. Connecting again counts as returning. Not sent when Back closes the app, so the game does not pause |
+| ENVIRONMENT (17) | str language tag, u8 network (0 none, 1 mobile data, 2 local network), u8 battery saver, f32 current refresh rate |
 
-## 제어 소켓: 에디터 → 앱
+## Control socket: editor → app
 
-| 종류 | 내용 |
+| Type | Content |
 |---|---|
-| PING (40) | i64 에디터의 시각, u32 메인 스레드가 멈춰 있는 시간(ms) |
-| STATE (41) | u8 실행(0 편집, 1 실행, 2 일시정지), u8 허용 방향, u8 플래그, str 프로젝트 이름, str 영상 오류 |
-| SENSOR_REQUEST (42) | u32, 켤 센서 번호의 비트 |
-| KEYBOARD (43) | 아래 표 |
+| PING (40) | i64 the editor's time, u32 how long the main thread has been standing still (ms) |
+| STATE (41) | u8 play state (0 editing, 1 playing, 2 paused), u8 allowed orientations, u8 flags, str project name, str video error |
+| SENSOR_REQUEST (42) | u32, a bit for each sensor number to turn on |
+| KEYBOARD (43) | See the table below |
 
-- **허용 방향**: 1 세로, 2 거꾸로 세로, 4 왼쪽 가로, 8 오른쪽 가로.
-- **플래그**: 1 컷아웃 옆에 그리지 않음, 2 다른 탭에 가려져 영상이 멈춤, 4 소리 소켓을 연결할 것.
+- **Allowed orientations**: 1 portrait, 2 upside down, 4 landscape left, 8 landscape right.
+- **Flags**: 1 do not draw beside the cutouts, 2 the video has stopped because another tab covers the game, 4 connect the sound socket.
 
-**KEYBOARD (43)**: 표시 여부가 0이면 필드 번호까지만 보낸다.
+**KEYBOARD (43)**: if the keyboard is not to be shown, nothing after the field number is sent.
 
-| 형식 | 필드 |
+| Type | Field |
 |---|---|
-| u8 | 표시 여부 |
-| u32 | 필드 번호. 포커스가 바뀔 때마다 늘어난다 |
-| u32 | 마지막으로 받은 수정 번호. 앱은 이것으로 게임이 고친 글과 늦게 온 글을 구분한다 |
+| u8 | Whether to show it |
+| u32 | Field number. Goes up each time the focus changes |
+| u32 | Last revision number received. It lets the app tell text changed by the game from text that arrives late |
 | u8 | `TouchScreenKeyboardType` |
-| u8 | 플래그: 1 여러 줄, 2 비밀번호 |
-| i32 | 글자 수 제한, 0이면 없음 |
-| str × 2 | 글, 안내 문구 |
+| u8 | Flags: 1 multiple lines, 2 password |
+| i32 | Character limit, 0 for none |
+| str × 2 | Text, placeholder |
 
-## 영상 소켓
+## Video socket
 
-에디터 → 앱
+Editor → app
 
-| 종류 | 내용 |
+| Type | Content |
 |---|---|
-| VIDEO_CONFIG (50) | i32 너비, i32 높이, u8 코덱(0 H.264). 크기나 설정이 바뀔 때마다 보내며, 다음 프레임은 키프레임이다 |
-| VIDEO_FRAME (51) | u64 프레임 번호, i64 캡처 시각, u8 키프레임 여부, 나머지는 H.264 Annex B |
+| VIDEO_CONFIG (50) | i32 width, i32 height, u8 codec (0 H.264). Sent whenever the size or settings change; the next frame is a key frame |
+| VIDEO_FRAME (51) | u64 frame number, i64 capture time, u8 whether it is a key frame, the rest is H.264 Annex B |
 
-앱 → 에디터
+App → editor
 
-| 종류 | 내용 |
+| Type | Content |
 |---|---|
-| VIDEO_RECEIVED (20) | u64 프레임 번호, i64 받은 시각. 받자마자 보낸다. 흐름 제어가 이 응답을 기다린다 |
-| VIDEO_SHOWN (21) | u64 프레임 번호, i64 디코딩 시각, i64 화면에 나온 시각. 건너뛴 프레임은 보내지 않는다 |
-| VIDEO_NEED_KEY_FRAME (22) | 내용 없음 |
+| VIDEO_RECEIVED (20) | u64 frame number, i64 time received. Sent at once, as flow control waits for it |
+| VIDEO_SHOWN (21) | u64 frame number, i64 time decoded, i64 time it appeared on the screen. Not sent for skipped frames |
+| VIDEO_NEED_KEY_FRAME (22) | No content |
 
-에디터는 응답을 받지 못한 프레임이 2장이면 새로 캡처하지 않는다. 1초 동안 응답이 없는 프레임은 잃은 것으로 본다.
+The editor captures no new frame while 2 frames (over USB) or 60 ms worth of frames (over wireless adb) are unanswered. A frame without an answer for 1 second counts as lost.
 
-## 소리 소켓
+## Sound socket
 
-에디터 → 앱
+Editor → app
 
-| 종류 | 내용 |
+| Type | Content |
 |---|---|
-| SOUND (60) | i64 첫 샘플이 만들어진 시각, i32 초당 샘플 수, 나머지는 16비트 스테레오 샘플(왼쪽, 오른쪽 순서) |
+| SOUND (60) | i64 time the first sample was made, i32 samples per second, the rest is 16-bit stereo samples (left, then right) |
 
-Unity가 소리를 만들 때마다 한 묶음씩 보낸다. 기본 설정에서는 1024샘플, 약 21ms다. 앞뒤 메시지에 기대지 않으므로 따로 보내는 설정이 없다.
+One block is sent each time Unity produces sound: 1024 samples with the default settings, about 21 ms. A message does not depend on the ones before or after it, so there is no separate configuration message.
 
-앱 → 에디터
+App → editor
 
-| 종류 | 내용 |
+| Type | Content |
 |---|---|
-| SOUND_PLAYED (30) | i64 어떤 샘플이 만들어진 시각(에디터 시계), i64 그 샘플이 스피커에서 나오는 시각(앱 시계), u32 이 연결에서 소리가 모자랐던 횟수. 약 1초마다 |
+| SOUND_PLAYED (30) | i64 time a certain sample was made (editor's clock), i64 time that sample leaves the speaker (app's clock), u32 how often the sound has run out on this connection. About once a second |

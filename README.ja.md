@@ -147,9 +147,9 @@ flowchart LR
 | ドキュメント | 内容 |
 |---|---|
 | [ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md) | 準備、設定、トラブルシューティング、非対応の機能 |
-| [開発ガイド](Docs/Development.md) | アプリとエンコーダーのビルド、テスト、リリース（韓国語） |
-| [アーキテクチャ](Docs/Architecture.md) | 各部分の構成（韓国語） |
-| [プロトコル](Docs/Protocol.md) | エディターとスマートフォンの間のすべてのメッセージ（韓国語） |
+| [開発ガイド](Docs/Development.md) | アプリとエンコーダーのビルド、テスト、リリース（英語） |
+| [アーキテクチャ](Docs/Architecture.md) | 各部分の構成（英語） |
+| [プロトコル](Docs/Protocol.md) | エディターとスマートフォンの間のすべてのメッセージ（英語） |
 
 ## 今後の予定
 
