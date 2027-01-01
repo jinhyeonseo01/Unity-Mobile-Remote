@@ -62,7 +62,7 @@ The first measures latency and bitrate and saves the video (the file name is opt
 
 ## Tests
 
-- Editor: EditMode in **Window > General > Test Runner**. Covers the protocol bytes, splitting touches, flow control, clocks, screen orientation, finding phones and choosing the app to install.
+- Editor: EditMode in **Window > General > Test Runner**. Covers the protocol bytes, splitting touches, flow control, clocks, screen orientation, finding phones, two editors sharing one, and choosing the app to install.
 - App: `build.ps1` runs them.
 
 Check on a phone what automatic tests cannot tell.
@@ -98,7 +98,7 @@ Check on a phone what automatic tests cannot tell.
    Or enter the version in **Actions > Release > Run workflow** on GitHub, which also makes the version commit and the tag.
 5. Install the package from its git URL into a new project and follow the package README from start to end.
 
-What [release.yml](../.github/workflows/release.yml) does: it checks that the tag and `package.json` have the same version, tests, builds and signs the app, then creates the release with `UnityRemote.apk` and `app.json`. Every release gets a new build of the app.
+What [release.yml](../.github/workflows/release.yml) does: it checks that the tag and `package.json` have the same version, tests, builds and signs the app, then creates the release with `UnityRemote.apk` and `app.json`. If `Companion/Android` has not changed since the newest release, it attaches that release's app again instead of building one. Its `app.json` still names the version it was built for, so users are not asked to update an app that is the same. One kind of tag is therefore enough for both cases.
 
 - The editor always looks at the newest release, so a new app is offered to all users as soon as its release is public.
 - Push a tag rather than creating the release on the GitHub website. There, nobody can install the app for the few minutes until it is attached.

@@ -44,6 +44,23 @@ namespace Clerin.UnityRemote
         public string Text, Placeholder;
     }
 
+    /// <summary>The answer to a greeting. Read only by another editor; the app has its own.</summary>
+    struct HelloAckMessage
+    {
+        public string Project;
+
+        public static HelloAckMessage Read(WireReader r)
+        {
+            if (r.U32() != Wire.Magic)
+                throw new ProtocolException("Not Mobile Remote");
+            r.U16();
+            r.U16();
+            r.U8();
+            r.Str();
+            return new HelloAckMessage { Project = r.Str() };
+        }
+    }
+
     /// <summary>
     /// The layout of every message the editor sends. The result points into the writer, so send it before writing
     /// the next one. Docs/Protocol.md describes the fields; the app reads them in RemoteClient.kt.
@@ -53,6 +70,10 @@ namespace Clerin.UnityRemote
         public static ArraySegment<byte> HelloAck(this WireWriter w, HelloResult result, string editorVersion, string project) =>
             w.Begin(MessageType.HelloAck).U32(Wire.Magic).U16(Wire.Protocol).U16(Wire.MinProtocol).U8((byte)result)
                 .Str(editorVersion).Str(project).End();
+
+        /// <summary>To another editor; the app writes its own.</summary>
+        public static ArraySegment<byte> Hello(this WireWriter w, SocketRole role) =>
+            w.Begin(MessageType.Hello).U32(Wire.Magic).U16(Wire.Protocol).U16(Wire.MinProtocol).U8((byte)role).U64(0).Str("").End();
 
         public static ArraySegment<byte> Ping(this WireWriter w, long nowUs, uint stalledMs) =>
             w.Begin(MessageType.Ping).I64(nowUs).U32(stalledMs).End();

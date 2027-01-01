@@ -28,6 +28,7 @@ namespace Clerin.UnityRemote
             RemoteStatus.Streaming => "Phone: live",
             RemoteStatus.Connected => "Phone: ready",
             RemoteStatus.NoPhone or RemoteStatus.AdbMissing => "Phone: none",
+            RemoteStatus.InOtherEditor => "Phone: in use",
             _ => "Phone: set up",
         };
 

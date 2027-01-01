@@ -7,7 +7,7 @@ using System.Threading;
 
 namespace Clerin.UnityRemote
 {
-    enum PhoneStatus { AdbMissing, NoPhone, Unauthorized, AppMissing, Ready }
+    enum PhoneStatus { AdbMissing, NoPhone, Unauthorized, AppMissing, InOtherEditor, Ready }
 
     /// <summary>
     /// Finds the phones, decides which one is used and how it is reached, and keeps the tunnel from its app to this
@@ -19,6 +19,10 @@ namespace Clerin.UnityRemote
         const int k_DoubtfulCheckMs = 300;
         /// <summary>A phone on a cable answers within 50 ms, over Wi-Fi within 200 ms.</summary>
         const int k_AnswerMs = 1500;
+        /// <summary>An editor that was there and is silent now reloads its scripts and comes back.</summary>
+        const int k_ReloadMs = 60000;
+        /// <summary>After adb was restarted, the editor that had the phone opens its tunnel again well within this time.</summary>
+        const int k_ReopenMs = 6000;
 
         readonly AdbClient m_Adb;
         readonly int m_HostPort;
@@ -31,14 +35,19 @@ namespace Clerin.UnityRemote
         volatile TcpClient m_Tracker;
         volatile List<AdbDevice> m_Listed = new List<AdbDevice>();
         volatile string m_Chosen;
-        volatile bool m_ChosenNow;
+        volatile bool m_ChosenNow, m_TakeNow;
 
         /// <summary>Only for the working thread.</summary>
         readonly PhoneList m_List = new PhoneList();
 
+        /// <summary>The other editor that has the current phone, or 0, and when it last had it. Only for the working thread.</summary>
+        int m_OtherPort;
+        int m_OtherSeen;
+
         /// <summary>Guards the facts about the current phone, which must all be about the same one.</summary>
         readonly object m_Lock = new object();
         volatile PhoneRoute m_Route;
+        string m_AppPath = "";
 
         /// <param name="chosen">The phone that the user once chose, or null.</param>
         /// <param name="current">The phone used before a script reload, or null.</param>
@@ -72,6 +81,8 @@ namespace Clerin.UnityRemote
         public volatile bool IsWireless;
         /// <summary>Version of the app on the phone, or null when it is not installed.</summary>
         public volatile string AppVersion;
+        /// <summary>The project open in another editor that has the current phone, or null.</summary>
+        public volatile string OtherProject;
         /// <summary>SHA-256 of the app on the phone, or empty.</summary>
         public volatile string AppHash;
         /// <summary>Why the last command to the phone failed, or null.</summary>
@@ -90,6 +101,16 @@ namespace Clerin.UnityRemote
             m_ChosenNow = true;
             m_Wake.Set();
         }
+
+        /// <summary>Takes the current phone from the other editor that has it.</summary>
+        public void Take()
+        {
+            m_TakeNow = true;
+            m_Wake.Set();
+        }
+
+        /// <summary>Looks at the phones now rather than in a few seconds.</summary>
+        public void Check() => m_Wake.Set();
 
         void Track()
         {
@@ -151,10 +172,15 @@ namespace Clerin.UnityRemote
                 foreach (var phone in Phones)
                     if (phone.Id != Id)
                         CloseTunnel(phone.Route);
-                // Unity's Android tools or another editor may have removed the tunnel.
+                // Unity's Android tools may have removed the tunnel, and the user may have removed the app.
                 // Not while the phone is silent: that would only delay noticing that it is gone.
                 if (m_Route is { IsDoubtful: false } && !m_InUse())
-                    OpenTunnel();
+                    Talk(route =>
+                    {
+                        OpenTunnel(route);
+                        if (FindAppPath(route.Serial) != m_AppPath)
+                            RefreshApp();
+                    });
             }
         }
 
@@ -182,6 +208,7 @@ namespace Clerin.UnityRemote
             var next = PhoneList.Select(phones, m_Chosen, Id, m_InUse() && !chosenNow);
             if (next == null)
             {
+                m_TakeNow = false;
                 lock (m_Lock)
                 {
                     m_Route = null;
@@ -196,19 +223,21 @@ namespace Clerin.UnityRemote
             var samePhone = next.Id == Id;
             try
             {
-                var (version, hash) = FindApp(next.Route.Serial);
+                var app = FindApp(next.Route.Serial);
                 // The phone that is left first, so that its app cannot come back.
                 if (!samePhone)
+                {
                     CloseTunnel(old);
-                m_Adb.Reverse(next.Route.Serial, Wire.DeviceSocket, m_HostPort);
-                next.Route.MayHaveTunnel = true;
+                    m_OtherPort = 0;
+                }
+                OpenTunnel(next.Route);
                 lock (m_Lock)
                 {
                     m_Route = next.Route;
                     Id = next.Id;
                     Model = next.Model;
                     IsWireless = next.Route.IsWireless;
-                    SetApp(version, hash);
+                    SetApp(app);
                     Error = null;
                 }
                 // A phone that was only away for a moment may be connected again already, and rightly so.
@@ -238,35 +267,90 @@ namespace Clerin.UnityRemote
             }
         }
 
-        /// <summary>Lets the app on the phone reach this editor. Blocks; call off the main thread.</summary>
-        public void OpenTunnel() => Talk(route => m_Adb.Reverse(route.Serial, Wire.DeviceSocket, m_HostPort));
+        /// <summary>Lets the app on the phone reach this editor, unless another one has the phone.</summary>
+        void OpenTunnel(PhoneRoute route)
+        {
+            var take = m_TakeNow;
+            m_TakeNow = false;
+            var port = m_Adb.FindReverse(route.Serial, Wire.DeviceSocket);
+            if (port != m_HostPort)
+            {
+                if (!take && IsTaken(port))
+                {
+                    SetStatus();
+                    return;
+                }
+                m_Adb.Reverse(route.Serial, Wire.DeviceSocket, m_HostPort);
+                route.MayHaveTunnel = true;
+                // Only now, so that the app comes here when it loses the other editor.
+                if (take && port != 0)
+                    OtherEditor.TakePhone(port);
+            }
+            m_OtherPort = 0;
+            OtherProject = null;
+            SetStatus();
+        }
+
+        /// <summary>Whether another editor has the phone, or had it a moment ago and will come back.</summary>
+        /// <param name="port">Where the tunnel leads to, or 0.</param>
+        bool IsTaken(int port)
+        {
+            var now = Environment.TickCount;
+            if (port != 0 && OtherEditor.Find(port) is { } project)
+            {
+                m_OtherPort = port;
+                m_OtherSeen = now;
+                OtherProject = project;
+                return true;
+            }
+            // Left behind by an editor that crashed.
+            if (m_OtherPort == 0)
+                return false;
+            return port != 0 ? now - m_OtherSeen < k_ReloadMs : now - m_OtherSeen < k_ReopenMs && OtherEditor.Find(m_OtherPort) != null;
+        }
 
         /// <summary>Finds out which app is on the phone. Blocks; call off the main thread.</summary>
         public void RefreshApp() => Talk(route =>
         {
-            var (version, hash) = FindApp(route.Serial);
+            var app = FindApp(route.Serial);
             lock (m_Lock)
                 if (route == m_Route)
-                    SetApp(version, hash);
+                    SetApp(app);
         });
 
-        void SetApp(string version, string hash)
+        void SetApp((string Path, string Version, string Hash) app)
         {
-            AppVersion = version;
-            AppHash = hash;
-            Status = version == null ? PhoneStatus.AppMissing : PhoneStatus.Ready;
+            m_AppPath = app.Path;
+            AppVersion = app.Version;
+            AppHash = app.Hash;
+            SetStatus();
         }
 
-        (string Version, string Hash) FindApp(string serial)
+        /// <summary>Only while there is a phone, or about to be.</summary>
+        void SetStatus()
+        {
+            lock (m_Lock)
+                Status = AppVersion == null ? PhoneStatus.AppMissing : OtherProject != null ? PhoneStatus.InOtherEditor : PhoneStatus.Ready;
+        }
+
+        (string Path, string Version, string Hash) FindApp(string serial)
         {
             const string field = "versionName=";
+            var path = FindAppPath(serial);
+            if (path == "")
+                return ("", null, "");
             var text = m_Adb.Shell(serial, $"dumpsys package {Wire.AppId} | grep {field}");
             var at = text.IndexOf(field, StringComparison.Ordinal);
-            // Only for an installed app: without a file, sha256sum would wait for input.
-            return at < 0
-                ? (null, "")
-                : (text.Substring(at + field.Length).Split('\n')[0].Trim(),
-                    m_Adb.Shell(serial, $"sha256sum $(pm path --user 0 {Wire.AppId} | cut -d: -f2)").Split(' ')[0].Trim());
+            return (path, at < 0 ? "" : text.Substring(at + field.Length).Split('\n')[0].Trim(),
+                m_Adb.Shell(serial, $"sha256sum {path}").Split(' ')[0].Trim());
+        }
+
+        /// <summary>The app's file, or empty when it is not installed. Every installation gets a new name.</summary>
+        string FindAppPath(string serial)
+        {
+            const string field = "package:";
+            var line = m_Adb.Shell(serial, $"pm path --user 0 {Wire.AppId}").Split('\n')[0].Trim();
+            return line.StartsWith(field) ? line.Substring(field.Length) : "";
         }
 
         /// <summary>

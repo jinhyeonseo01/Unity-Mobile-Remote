@@ -12,7 +12,7 @@ using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace Clerin.UnityRemote
 {
-    enum RemoteStatus { AdbMissing, NoPhone, Unauthorized, AppMissing, AppOutdated, PackageOutdated, OpenApp, Connected, Streaming }
+    enum RemoteStatus { AdbMissing, NoPhone, Unauthorized, AppMissing, AppOutdated, PackageOutdated, InOtherEditor, OpenApp, Connected, Streaming }
 
     /// <summary>
     /// Starts everything with the editor, stops it for script reloads, and brings the connected phone and the
@@ -105,6 +105,7 @@ namespace Clerin.UnityRemote
                     PhoneStatus.AdbMissing => RemoteStatus.AdbMissing,
                     PhoneStatus.Unauthorized => RemoteStatus.Unauthorized,
                     PhoneStatus.AppMissing => RemoteStatus.AppMissing,
+                    PhoneStatus.InOtherEditor => RemoteStatus.InOtherEditor,
                     PhoneStatus.Ready => s_Server.LastGreeting switch
                     {
                         HelloResult.AppOutdated => RemoteStatus.AppOutdated,
@@ -210,6 +211,9 @@ namespace Clerin.UnityRemote
                 case SocketRole.Sound:
                     ServeSound(connection, hello.ClientId);
                     break;
+                case SocketRole.TakePhone:
+                    PhoneMoved();
+                    break;
             }
         }
 
@@ -241,6 +245,8 @@ namespace Clerin.UnityRemote
                         s_Input.Follow(null);
                     }
                 }
+                // Another editor may have taken the phone, or the user removed the app.
+                s_Phone?.Check();
             }
         }
 
@@ -300,9 +306,8 @@ namespace Clerin.UnityRemote
             AppSwitch.Reset();
             FrameHook.FrameRendered += OnFrameRendered;
             FrameHook.Install();
-            // Another editor may have taken over the phone's tunnel meanwhile.
-            if (s_Session == null && s_Phone is { } phone)
-                ThreadPool.QueueUserWorkItem(_ => phone.OpenTunnel());
+            // Unity's Android tools may have removed the phone's tunnel meanwhile.
+            s_Phone?.Check();
         }
 
         static void EndPlay()

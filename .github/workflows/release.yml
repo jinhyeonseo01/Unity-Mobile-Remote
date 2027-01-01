@@ -1,5 +1,6 @@
 # Publishes a version: builds and signs the app and puts it on the tag's GitHub release, where the editor takes the
-# newest one from. Push a tag such as v0.3.0, or run the workflow by hand with a version. See Docs/Development.md.
+# newest one from. A version that does not change the app carries the earlier one again, so nobody has to update it.
+# Push a tag such as v0.9.1, or run the workflow by hand with a version. See Docs/Development.md.
 name: Release
 
 on:
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to publish, such as 0.3.0
+        description: Version to publish, such as 0.9.1
         required: true
 
 concurrency: release
@@ -33,7 +34,7 @@ jobs:
           INPUT: ${{ inputs.version }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT"; fi
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Write the version as 0.3.0"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Write the version as 0.9.1"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             # The package in the tag must carry the same version; the app takes its own from there.
             inside="$(jq -r .version "$PACKAGE/package.json")"
@@ -49,17 +50,38 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
+      - name: Look for changes of the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "APP=new" >> "$GITHUB_ENV"
+          latest="$(gh release view --json tagName --jq .tagName 2> /dev/null)" || { echo "First release"; exit 0; }
+          # Run again for the same tag: build, rather than compare the app with itself.
+          [ "$latest" != "v$VERSION" ] || exit 0
+          gh release download "$latest" --pattern app.json --pattern UnityRemote.apk --dir dist || { rm -rf dist; exit 0; }
+          # The release that the app was built for, which may be older than the newest one.
+          built="v$(jq -r .version dist/app.json)"
+          if git diff --quiet "$built" HEAD -- Companion/Android && echo "$(jq -r .sha256 dist/app.json)  dist/UnityRemote.apk" | sha256sum --check --status; then
+            echo "APP=unchanged" >> "$GITHUB_ENV"
+            echo "::notice::The app has not changed since $built, so this version carries it again"
+          else
+            rm -rf dist
+          fi
+
       - uses: actions/setup-java@v6
+        if: env.APP == 'new'
         with:
           distribution: temurin
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v6
+        if: env.APP == 'new'
         with:
           gradle-version: 9.3.1 # The version that comes with Unity 6000.7
           cache-disabled: true
 
       - name: Build, test and sign the app
+        if: env.APP == 'new'
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           ORG_GRADLE_PROJECT_unityRemoteKeystore: ${{ runner.temp }}/release.keystore
@@ -73,6 +95,7 @@ jobs:
           gradle -p Companion/Android --no-configuration-cache :app:testDebugUnitTest :app:packageApp
 
       - name: Describe the app
+        if: env.APP == 'new'
         run: |
           mkdir dist
           mv "$PACKAGE/Companion~/UnityRemote.apk" dist/

@@ -48,6 +48,8 @@ From then on, just open the app on the phone and press Play. If you unplug the c
 
 With several phones, choose one under **Phone** in the window; the list appears only when there is a choice. The editor remembers it, and a phone you are playing on stays in use when another one is connected. A phone that is on the cable and on [Wi-Fi](#over-wi-fi-experimental) at the same time is listed once: it uses the cable, and changes to Wi-Fi when you unplug it. Only phones that answer are listed, so one that left the Wi-Fi disappears within about 10 seconds.
 
+If two Unity editors are open, the one that connected first keeps the phone. The other one says which project uses it and gets the phone when that editor is closed, or at once with **Use the phone here**.
+
 To close the app while the game plays, press back three times quickly. The phone shows a notice after the second press, and the game goes on in the editor. Going to the home screen instead pauses the game until you return.
 
 Without a connected phone, Play works as usual: the view, the simulated device and the quality level stay as you left them. If the phone connects while the game is playing, the editor switches to it then.

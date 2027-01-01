@@ -32,7 +32,7 @@ The folders in `Core/Editor`:
 | `Session` | `RemoteHost` | Starts with the editor and links the connected phone to the running game. The classes below do the work |
 | | `RemoteServer`, `Connection` | Accepting sockets and greeting; reading and writing whole messages |
 | | `PhoneSession` | Everything belonging to one connection: phone details, clock, time of the last answer, video and sound sockets. Thrown away as a whole when the connection ends |
-| | `Heartbeat` | Checks the connection and restores the adb tunnel. Runs apart from the main thread |
+| | `Heartbeat` | Checks the connection. Runs apart from the main thread |
 | | `GameFrames` | Game speed, being covered, and single steps while paused, for one Play |
 | | `EditorClock`, `ClockSync` | The editor's time and the difference to the phone's clock, taken from the fastest of the last 32 round trips |
 | | `AppSwitch` | Pauses the game and sends `OnApplicationPause` when the user leaves the app |
@@ -56,6 +56,7 @@ The folders in `Core/Editor`:
 | | `PhoneList` | Turns the lines (connections) of adb's list into phones and chooses the one to use |
 | | `WifiLink` | Finds the phones the user enabled on the network and connects them through adb |
 | | `PhoneLink` | Checks that phones answer and keeps a tunnel open only on the one in use |
+| | `OtherEditor` | Asks another Unity editor on this PC whether it has the phone, and takes the phone from it |
 | | `AppFile` | Decides which app to install: the one built here if there is one, otherwise the one from the newest GitHub release |
 | `UI` | `RemoteWindow`, `RemoteToolbar`, `EnvironmentChecks` | Window, toolbar button, checks of the environment |
 
@@ -97,6 +98,17 @@ adb's list is not taken at its word. When Wi-Fi suddenly drops, adb keeps listin
 - **Phones are told apart by serial number.** One connected over both USB and Wi-Fi counts as one phone and uses USB.
 - **Only the phone in use has a tunnel.** A tunnel left on another phone is closed only if it belongs to this editor. If that phone did not answer at the time, its tunnel is closed when it returns.
 - Order of choice: the phone in use during a game, the one the user chose, the one in use, the first one.
+
+### Two editors, one phone
+
+A phone has one tunnel, so only one editor can use it. Opening the tunnel blindly would take the phone from an editor whose game is playing: the running video would go on, but the next Play would wait for a video that reaches the wrong editor.
+
+- **Ask before opening.** If the tunnel leads to another port, `OtherEditor` greets that port. If an editor answers, this one waits and the window names the other project.
+- **The first editor keeps the phone.** The next one gets it within a few seconds after the first is closed, or at once with **Use the phone here**, which also ends the other editor's connection.
+- **A short silence does not count.** An editor that was there and stops answering is probably reloading its scripts, so its tunnel is left alone for 60 seconds. After adb restarts, the editor that had the phone gets 6 seconds to open its tunnel again. Closing a Unity editor stops the adb server, so this happens often.
+- **A tunnel left by a crash is taken over**, because nobody was ever seen at its end.
+
+While the app is not connected, the editor also checks every 3 seconds whether the app is still installed (`pm path`), so the window offers **Install app** after it was removed.
 
 ### Connecting over Wi-Fi
 

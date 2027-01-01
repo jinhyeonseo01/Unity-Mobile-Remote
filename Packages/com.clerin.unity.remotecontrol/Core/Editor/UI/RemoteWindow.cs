@@ -293,6 +293,7 @@ namespace Clerin.UnityRemote
                 RemoteStatus.AppMissing => (phone.Model, "The app Mobile Remote for Unity is not installed.", "Install app"),
                 RemoteStatus.AppOutdated => (phone.Model, "The app on the phone is too old for this package.", "Update app"),
                 RemoteStatus.PackageOutdated => (phone.Model, "The app on the phone is too new for this package. Update the package in the Package Manager.", null),
+                RemoteStatus.InOtherEditor => (phone.Model, $"Another Unity editor uses this phone, with the project \"{phone.OtherProject}\". Close it, or take the phone.", "Use the phone here"),
                 RemoteStatus.OpenApp => (phone.Model, $"Ready to connect{over}.", "Open app on phone"),
                 RemoteStatus.Connected => (RemoteHost.Device?.Model ?? "Connected", EditorApplication.isPlaying ? "Waiting for video." : $"Connected{over}. Press Play to start.", EditorApplication.isPlaying ? null : "Play"),
                 _ => (RemoteHost.Device?.Model ?? "Connected", $"Streaming{over}.", null),
@@ -344,6 +345,9 @@ namespace Clerin.UnityRemote
                 case RemoteStatus.AppMissing:
                 case RemoteStatus.AppOutdated:
                     RemoteHost.InstallApp();
+                    break;
+                case RemoteStatus.InOtherEditor:
+                    phone.Take();
                     break;
                 case RemoteStatus.OpenApp:
                     Task.Run(phone.LaunchApp);

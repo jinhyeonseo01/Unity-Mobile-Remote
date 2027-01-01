@@ -90,9 +90,12 @@ namespace Clerin.UnityRemote
                 var hello = HelloMessage.Read(new WireReader(payload));
                 var result = hello.Check();
                 connection.Send(new WireWriter().HelloAck(result, m_EditorVersion, m_Project));
-                LastGreeting = result;
-                if (result != HelloResult.Ok)
-                    return;
+                if (hello.Role < SocketRole.Editor)
+                {
+                    LastGreeting = result;
+                    if (result != HelloResult.Ok)
+                        return;
+                }
                 connection.SetReceiveTimeout(0);
                 m_Serve(connection, hello);
             }

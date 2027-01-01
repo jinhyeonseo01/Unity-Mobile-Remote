@@ -94,6 +94,7 @@ namespace Clerin.UnityRemote.Tests
         public void OtherMessagesMatchTheApp()
         {
             Assert.AreEqual("434d525401000100010500302e322e30040044656d6f", Payload(new WireWriter().HelloAck(HelloResult.AppOutdated, "0.2.0", "Demo")));
+            Assert.AreEqual("434d52540100010003" + "0000000000000000" + "0000", Payload(new WireWriter().Hello(SocketRole.Editor)));
             Assert.AreEqual("0807060504030201fa000000", Payload(new WireWriter().Ping(0x0102030405060708, 250)));
             Assert.AreEqual("81000000", Payload(new WireWriter().SensorRequest(0x81)));
             Assert.AreEqual("380400002409000000", Payload(new WireWriter().VideoConfig(new Vector2Int(1080, 2340))));

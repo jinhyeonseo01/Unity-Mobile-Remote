@@ -53,7 +53,7 @@ Every socket begins with this.
 | u32 | `0x54524D43` |
 | u16 | Protocol number |
 | u16 | Lowest supported number |
-| u8 | Role: 0 control, 1 video, 2 sound |
+| u8 | Role: 0 control, 1 video, 2 sound. Only from another editor: 3 asks who is there, 4 takes the phone |
 | u64 | `clientId`, random for each start of the app |
 | str | App version |
 
@@ -69,6 +69,8 @@ Every socket begins with this.
 | str | Project name |
 
 If the result is not 0, the editor closes the socket.
+
+Two editors on the same PC greet each other with the same messages, as only one of them can have the phone's tunnel. The one that finds the tunnel leading elsewhere sends role 3 to that port. An answer means that another editor has the phone, and its project name is shown to the user. Role 4 tells the other editor that the tunnel leads here now, so that it ends its connection to the app. Both sockets end after the answer.
 
 ## Control socket: app → editor
 

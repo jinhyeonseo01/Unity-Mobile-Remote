@@ -6,7 +6,16 @@ using UnityEngine;
 
 namespace Clerin.UnityRemote
 {
-    enum SocketRole : byte { Control = 0, Video = 1, Sound = 2 }
+    enum SocketRole : byte
+    {
+        Control = 0,
+        Video = 1,
+        Sound = 2,
+        /// <summary>Another editor that wants to know whether this one is there.</summary>
+        Editor = 3,
+        /// <summary>Another editor whose user wants the phone there.</summary>
+        TakePhone = 4,
+    }
 
     enum HelloResult : byte
     {

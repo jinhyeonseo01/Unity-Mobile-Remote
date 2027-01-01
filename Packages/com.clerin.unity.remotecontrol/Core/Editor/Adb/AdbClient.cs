@@ -175,15 +175,25 @@ namespace Clerin.UnityRemote
             Expect(stream);
         }
 
+        /// <summary>The port on this computer that the tunnel leads to, or 0 without one.</summary>
+        public int FindReverse(string serial, string deviceSocket)
+        {
+            using var client = OpenDevice(serial, 1000);
+            Request(client.GetStream(), "reverse:list-forward");
+            foreach (var line in ReadText(client.GetStream()).Split('\n'))
+            {
+                var fields = line.Split(' ');
+                if (fields.Length == 3 && fields[1] == deviceSocket && fields[2].StartsWith("tcp:") && int.TryParse(fields[2].Substring(4), out var port))
+                    return port;
+            }
+            return 0;
+        }
+
         /// <summary>Leaves the tunnel alone when it meanwhile leads to another editor.</summary>
         public void RemoveReverse(string serial, string deviceSocket, int hostPort)
         {
-            using (var list = OpenDevice(serial, 1000))
-            {
-                Request(list.GetStream(), "reverse:list-forward");
-                if (!ReadText(list.GetStream()).Contains($"{deviceSocket} tcp:{hostPort}\n"))
-                    return;
-            }
+            if (FindReverse(serial, deviceSocket) != hostPort)
+                return;
             using var client = OpenDevice(serial, 1000);
             Request(client.GetStream(), "reverse:killforward:" + deviceSocket);
             Expect(client.GetStream());
