@@ -49,7 +49,7 @@ namespace Clerin.UnityRemote
             // The bytes must end up display-encoded. In a linear project Unity captures linear values,
             // and an sRGB target encodes them on write.
             var format = QualitySettings.activeColorSpace == ColorSpace.Linear ? GraphicsFormat.B8G8R8A8_SRGB : GraphicsFormat.B8G8R8A8_UNorm;
-            var texture = new RenderTexture(width, height, 0, format) { hideFlags = HideFlags.HideAndDontSave, name = "Unity Remote" };
+            var texture = new RenderTexture(width, height, 0, format) { hideFlags = HideFlags.HideAndDontSave, name = "Mobile Remote" };
             texture.Create();
             return texture;
         }

@@ -1,5 +1,5 @@
-Clerin Unity Remote Control
+Mobile Remote for Unity
 Copyright 2027 Clerin
-https://github.com/jinhyeonseo01/UnityAndroidIOSRemote
+https://github.com/jinhyeonseo01/unity-mobile-remote
 
 This product was created by Clerin.

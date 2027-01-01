@@ -1,4 +1,4 @@
-# Clerin Unity Remote Control
+# Mobile Remote for Unity
 
 **English** · [한국어](Documentation~/README.ko.md) · [日本語](Documentation~/README.ja.md) · [简体中文](Documentation~/README.zh-CN.md)
 
@@ -25,7 +25,7 @@ See and control the game playing in your Unity editor on an Android phone. Test 
 2. Choose **+ > Install package from git URL** and enter the address below. Git must be installed on the PC.
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## Prepare the phone (once)
@@ -38,7 +38,7 @@ Menu names differ a little between manufacturers.
 
 ## Start
 
-1. In Unity, open **Window > Unity Remote**. The window always shows the next thing to do.
+1. In Unity, open **Window > Mobile Remote**. The window always shows the next thing to do.
 2. Press **Install app**. The app is installed and opens on the phone.
 3. Press **Play**. The game appears on the phone.
 
@@ -190,7 +190,7 @@ Measured with the same phone and PC and the Remote Demo, over good 5 GHz Wi-Fi (
 | *Connect a phone by USB* does not go away | Check USB debugging, the cable (some only charge) and the phone's USB mode (file transfer) |
 | *Allow USB debugging* | Confirm the message on the phone |
 | A second phone is missing under **Phone** | Confirm the **Allow USB debugging** message on it. The window says when a phone waits for that |
-| Installing fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | A copy of the app with a different signature is installed. Remove Unity Remote from the phone and install again |
+| Installing fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | A copy of the app with a different signature is installed. Remove Mobile Remote for Unity from the phone and install again |
 | The picture stops and the phone says that another tab covers the game | Bring the Simulator or Game tab to the front. Unity does not draw a covered tab |
 | The picture stutters | Check the phone's power saving and refresh rate, and the game's own fps. If only *Sharp* or *Ultra* stutters, use *Balanced* |
 | No sound on the phone | Turn up the phone's media volume and check **Play sound on**. Sound from FMOD Studio and Wwise stays on the PC (see below) |
@@ -207,7 +207,7 @@ While the game plays on a phone and another tab covers the Simulator or Game tab
 - **Unity's side**: as of January 1, 2027, we found no entry for this bug in Unity's issue tracker. A [similar one](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering) that needs compute shaders is closed as *Won't Fix*.
 - **What you notice**: nothing while the game's tab is visible. Without a connected phone, this package does not step in, so avoid covering a playing game for long.
 
-This protection and this section will be removed when Unity has fixed the bug. The [measurements and a test project](https://github.com/jinhyeonseo01/UnityAndroidIOSRemote/tree/main/Docs/UnityBug-CoveredGameView) are in the repository.
+This protection and this section will be removed when Unity has fixed the bug. The [measurements and a test project](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView) are in the repository.
 
 ## Not supported
 

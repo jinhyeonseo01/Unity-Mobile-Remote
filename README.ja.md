@@ -2,7 +2,7 @@
 
 [English](README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh-CN.md)
 
-# Unity Android Remote
+# Mobile Remote for Unity
 
 **ビルドせずに、エディターから直接 Unity のゲームを実機でプレイできます。**
 
@@ -28,11 +28,11 @@
 1. Package Manager で **+ > Install package from git URL** を選び、次のアドレスを入力します。
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. スマートフォンで **USB デバッグ** をオンにし、USB で接続します。
-3. **Window > Unity Remote** を開き、**Install app** を押します。
+3. **Window > Mobile Remote** を開き、**Install app** を押します。
 4. **Play** を押します。
 
 Windows で動作する Unity 6000.7 以降と Android Build Support、Input System を使うプロジェクト、Android 8.0 以降のスマートフォンが必要です。スマートフォンの準備、設定、トラブルシューティングは[ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md)をご覧ください。

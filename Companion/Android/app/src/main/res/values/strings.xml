@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Unity Remote</string>
+    <string name="app_name" translatable="false">Mobile Remote for Unity</string>
     <string name="waiting">Waiting for the Unity editor</string>
     <string name="waiting_detail">Connect this phone by USB and open your project in Unity.</string>
     <string name="connected">Connected to %1$s</string>
@@ -11,7 +11,7 @@
     <string name="view_hidden">The game is covered by another tab in the editor.</string>
     <string name="back_to_close">Press back again to close the app</string>
     <string name="app_outdated">Update this app</string>
-    <string name="app_outdated_detail">Open Window &gt; Unity Remote in the editor and press Update app.</string>
+    <string name="app_outdated_detail">Open Window &gt; Mobile Remote in the editor and press Update app.</string>
     <string name="editor_outdated">Update the Unity package</string>
     <string name="editor_outdated_detail">This app is newer than the package in your project.</string>
     <string name="phone_facts" translatable="false">Android %1$s  ·  %2$d Hz</string>

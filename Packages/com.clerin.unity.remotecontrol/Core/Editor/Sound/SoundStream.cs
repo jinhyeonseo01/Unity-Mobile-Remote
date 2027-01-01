@@ -41,7 +41,7 @@ namespace Clerin.UnityRemote
                 m_Blocks[i] = new Block();
             m_Rate = AudioSettings.outputSampleRate;
             SoundTap.Played += Add;
-            new Thread(Send) { IsBackground = true, Name = "Unity Remote sound" }.Start();
+            new Thread(Send) { IsBackground = true, Name = "Mobile Remote sound" }.Start();
         }
 
         public bool IsOpen => m_Connection.IsOpen;

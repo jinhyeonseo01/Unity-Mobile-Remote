@@ -30,12 +30,12 @@ namespace Clerin.UnityRemote
         string m_ShownProblems;
         double m_NextCheck, m_NextStats;
 
-        [MenuItem("Window/Unity Remote")]
+        [MenuItem("Window/Mobile Remote")]
         public static void Open()
         {
             // Beside the Inspector: in front of the game, the window would keep Unity from rendering it.
             var inspector = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
-            GetWindow<RemoteWindow>("Unity Remote", true, inspector).minSize = new Vector2(260, 320);
+            GetWindow<RemoteWindow>("Mobile Remote", true, inspector).minSize = new Vector2(260, 320);
         }
 
         void CreateGUI()
@@ -290,7 +290,7 @@ namespace Clerin.UnityRemote
                 RemoteStatus.NoPhone when RemoteSettings.WifiPhones.Length > 0 => ("Looking for your phone", "Turn on its wireless debugging, or connect it by USB.", null),
                 RemoteStatus.NoPhone => ("Connect a phone by USB", "Turn on USB debugging in the phone's developer options.", null),
                 RemoteStatus.Unauthorized => ("Allow USB debugging", "Confirm the message on the phone.", null),
-                RemoteStatus.AppMissing => (phone.Model, "The Unity Remote app is not installed.", "Install app"),
+                RemoteStatus.AppMissing => (phone.Model, "The app Mobile Remote for Unity is not installed.", "Install app"),
                 RemoteStatus.AppOutdated => (phone.Model, "The app on the phone is too old for this package.", "Update app"),
                 RemoteStatus.PackageOutdated => (phone.Model, "The app on the phone is too new for this package. Update the package in the Package Manager.", null),
                 RemoteStatus.OpenApp => (phone.Model, $"Ready to connect{over}.", "Open app on phone"),

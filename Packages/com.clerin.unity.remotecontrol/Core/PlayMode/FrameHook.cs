@@ -21,7 +21,7 @@ namespace Clerin.UnityRemote.PlayMode
         {
             if (s_Instance != null || !Application.isPlaying)
                 return;
-            var host = new GameObject("Unity Remote") { hideFlags = HideFlags.HideAndDontSave };
+            var host = new GameObject("Mobile Remote") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(host);
             s_Instance = host.AddComponent<FrameHook>();
         }

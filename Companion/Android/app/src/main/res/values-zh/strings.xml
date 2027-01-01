@@ -10,7 +10,7 @@
     <string name="view_hidden">编辑器中的游戏画面被其他标签页遮住了。</string>
     <string name="back_to_close">再按一次返回键将关闭应用</string>
     <string name="app_outdated">请更新此应用</string>
-    <string name="app_outdated_detail">在编辑器中打开 Window &gt; Unity Remote，然后点击 Update app。</string>
+    <string name="app_outdated_detail">在编辑器中打开 Window &gt; Mobile Remote，然后点击 Update app。</string>
     <string name="editor_outdated">请更新 Unity 包</string>
     <string name="editor_outdated_detail">此应用的版本比项目中的包更新。</string>
     <string name="no_low_latency">这部手机没有低延迟视频解码器，画面可能会略有延迟。</string>

@@ -58,8 +58,8 @@ namespace Clerin.UnityRemote
                 Status = PhoneStatus.AdbMissing;
                 return;
             }
-            m_Tracking = new Thread(Track) { IsBackground = true, Name = "Unity Remote adb list" };
-            m_Working = new Thread(Work) { IsBackground = true, Name = "Unity Remote adb" };
+            m_Tracking = new Thread(Track) { IsBackground = true, Name = "Mobile Remote adb list" };
+            m_Working = new Thread(Work) { IsBackground = true, Name = "Mobile Remote adb" };
             m_Tracking.Start();
             m_Working.Start();
         }

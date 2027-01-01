@@ -41,7 +41,7 @@ namespace Clerin.UnityRemote
                 m_Listener = Listen(0);
             }
             Port = ((IPEndPoint)m_Listener.LocalEndpoint).Port;
-            new Thread(Accept) { IsBackground = true, Name = "Unity Remote listener" }.Start();
+            new Thread(Accept) { IsBackground = true, Name = "Mobile Remote listener" }.Start();
         }
 
         public int Port { get; }
@@ -72,7 +72,7 @@ namespace Clerin.UnityRemote
                     Thread.Sleep(50);
                     continue;
                 }
-                new Thread(() => Serve(new Connection(socket))) { IsBackground = true, Name = "Unity Remote client" }.Start();
+                new Thread(() => Serve(new Connection(socket))) { IsBackground = true, Name = "Mobile Remote client" }.Start();
             }
         }
 

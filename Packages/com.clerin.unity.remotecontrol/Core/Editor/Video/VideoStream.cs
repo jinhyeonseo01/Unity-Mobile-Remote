@@ -16,7 +16,7 @@ namespace Clerin.UnityRemote
         readonly Connection m_Connection;
         readonly ClockSync m_Clock;
         readonly bool m_Wireless;
-        readonly CommandBuffer m_Commands = new CommandBuffer { name = "Unity Remote" };
+        readonly CommandBuffer m_Commands = new CommandBuffer { name = "Mobile Remote" };
         readonly byte[] m_Packet = new byte[k_MaxPacket];
 
         volatile VideoPipeline m_Pipeline;
@@ -122,7 +122,7 @@ namespace Clerin.UnityRemote
             m_Pipeline = pipeline;
             m_Sender = new Thread(() => Send(pipeline.Encoder))
             {
-                IsBackground = true, Name = "Unity Remote video", Priority = System.Threading.ThreadPriority.AboveNormal,
+                IsBackground = true, Name = "Mobile Remote video", Priority = System.Threading.ThreadPriority.AboveNormal,
             };
             m_Sender.Start();
             return pipeline;

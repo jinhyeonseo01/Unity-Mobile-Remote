@@ -190,7 +190,7 @@ namespace Clerin.UnityRemote
             {
                 deviceInfo = new DeviceData
                 {
-                    friendlyName = info.Model + " (Unity Remote)",
+                    friendlyName = info.Model + " (Mobile Remote)",
                     screens = new[]
                     {
                         new ScreenData

@@ -2,7 +2,7 @@
 
 [English](README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-# Unity Android Remote
+# Mobile Remote for Unity
 
 **빌드하지 않고, 에디터에서 바로 실제 휴대폰으로 Unity 게임을 플레이하세요.**
 
@@ -28,11 +28,11 @@
 1. Package Manager에서 **+ > Install package from git URL**을 선택하고 다음 주소를 넣습니다.
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. 휴대폰에서 **USB 디버깅**을 켜고 USB로 연결합니다.
-3. **Window > Unity Remote**를 열고 **Install app**을 누릅니다.
+3. **Window > Mobile Remote**를 열고 **Install app**을 누릅니다.
 4. **Play**를 누릅니다.
 
 Windows에서 실행하는 Unity 6000.7 이상과 Android Build Support, Input System을 쓰는 프로젝트, Android 8.0 이상의 휴대폰이 필요합니다. 휴대폰 준비, 설정, 문제 해결은 [사용 설명서](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md)에 있습니다.

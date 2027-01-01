@@ -116,7 +116,7 @@ namespace Clerin.UnityRemote
             s_SimulatorError = (e.InnerException ?? e).Message;
             s_Simulator = false;
             s_Device = null;
-            Debug.LogWarning("Unity Remote cannot control this version's Device Simulator and uses the Game view. " + s_SimulatorError);
+            Debug.LogWarning("Mobile Remote cannot control this version's Device Simulator and uses the Game view. " + s_SimulatorError);
         }
 
         static void Show(PlayModeWindow.PlayModeViewTypes type)
@@ -138,7 +138,7 @@ namespace Clerin.UnityRemote
             Show(PlayModeWindow.PlayModeViewTypes.GameView);
             if (s_Before.GameViewSize < 0)
                 s_Before.GameViewSize = EditorInternals.SelectedSize;
-            PlayModeWindow.SetCustomRenderingResolution((uint)device.Width, (uint)device.Height, "Unity Remote");
+            PlayModeWindow.SetCustomRenderingResolution((uint)device.Width, (uint)device.Height, "Mobile Remote");
         }
 
         static void ApplyQuality()

@@ -20,7 +20,7 @@ namespace Clerin.UnityRemote
         public Heartbeat(Func<PhoneSession> session)
         {
             m_Session = session;
-            new Thread(Run) { IsBackground = true, Name = "Unity Remote heartbeat" }.Start();
+            new Thread(Run) { IsBackground = true, Name = "Mobile Remote heartbeat" }.Start();
         }
 
         /// <summary>Call on every editor update.</summary>

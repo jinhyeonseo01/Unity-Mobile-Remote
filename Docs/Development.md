@@ -100,18 +100,18 @@ Native/Encoder/build/Release/encoder_test restart d3d12 1080 2340 20
 
 ### 서명 키 (처음 한 번)
 
-키를 잃어버리거나 바꾸면 사용자는 앱을 지우고 다시 설치해야 한다. **키 파일과 비밀번호는 저장소 밖에 두 곳 이상 보관한다.**
+키를 잃어버리거나 바꾸면 사용자는 앱을 지우고 다시 설치해야 한다. 키는 프로젝트의 `Signing` 폴더에 둔다. Git이 무시하는 폴더라 저장소에는 올라가지 않지만, 프로젝트를 지우거나 `git clean -x`를 하면 함께 사라진다. **키 파일과 비밀번호는 프로젝트 밖에도 두 곳 이상 보관한다.**
 
-1. 키를 만든다. 비밀번호를 물으면 새로 정해 적는다. 별칭 `unityremote`는 바꾸지 않는다.
+1. 프로젝트 폴더에서 키를 만든다. 비밀번호를 물으면 새로 정해 적는다. 별칭 `unityremote`는 바꾸지 않는다.
 
    ```powershell
-   & "<Unity 폴더>/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool.exe" -genkeypair -storetype PKCS12 -keystore "$HOME/unityremote.keystore" -alias unityremote -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Unity Remote"
+   & "<Unity 폴더>/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool.exe" -genkeypair -storetype PKCS12 -keystore "Signing/unityremote.keystore" -alias unityremote -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Unity Remote"
    ```
 
 2. 키 파일을 글자로 바꿔 클립보드에 넣는다.
 
    ```powershell
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME/unityremote.keystore")) | Set-Clipboard
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/Signing/unityremote.keystore")) | Set-Clipboard
    ```
 
 3. GitHub 저장소의 **Settings > Secrets and variables > Actions**에 두 개를 추가한다: `ANDROID_KEYSTORE`에 클립보드의 내용, `ANDROID_KEYSTORE_PASSWORD`에 비밀번호.

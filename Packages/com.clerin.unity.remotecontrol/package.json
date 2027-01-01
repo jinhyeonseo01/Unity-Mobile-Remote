@@ -1,13 +1,13 @@
 {
   "name": "com.clerin.unity.remotecontrol",
   "version": "0.2.0",
-  "displayName": "Clerin Unity Remote Control",
+  "displayName": "Mobile Remote for Unity",
   "description": "Play your game in the Unity editor from an Android phone over USB: H.264 video and sound to the phone, touch and sensors back.",
   "unity": "6000.7",
-  "documentationUrl": "https://github.com/jinhyeonseo01/UnityAndroidIOSRemote/tree/main/Packages/com.clerin.unity.remotecontrol",
+  "documentationUrl": "https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Packages/com.clerin.unity.remotecontrol",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git"
+    "url": "https://github.com/jinhyeonseo01/unity-mobile-remote.git"
   },
   "license": "Apache-2.0",
   "dependencies": {

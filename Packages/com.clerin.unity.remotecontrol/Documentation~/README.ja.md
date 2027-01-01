@@ -1,4 +1,4 @@
-# Clerin Unity Remote Control
+# Mobile Remote for Unity
 
 [English](../README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh-CN.md)
 
@@ -25,7 +25,7 @@ Unity エディターでプレイ中のゲームを、Android スマートフォ
 2. **+ > Install package from git URL** を選び、次のアドレスを入力します。PC に Git がインストールされている必要があります。
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## スマートフォンの準備（最初の 1 回）
@@ -38,7 +38,7 @@ Unity エディターでプレイ中のゲームを、Android スマートフォ
 
 ## はじめる
 
-1. Unity で **Window > Unity Remote** を開きます。ウィンドウには常に次にすることが表示されます。
+1. Unity で **Window > Mobile Remote** を開きます。ウィンドウには常に次にすることが表示されます。
 2. **Install app** を押します。アプリがインストールされ、スマートフォンで開きます。
 3. **Play** を押します。スマートフォンにゲームが表示されます。
 
@@ -190,7 +190,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 | *Connect a phone by USB* が消えない | USB デバッグ、ケーブル（充電専用のものもあります）、スマートフォンの USB モード（ファイル転送）を確認 |
 | *Allow USB debugging* | スマートフォンに表示されたメッセージを確認 |
 | 2 台目が **Phone** に表示されない | そのスマートフォンで **USB デバッグの許可**のメッセージを確認。許可待ちのスマートフォンがあると、ウィンドウに表示されます |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` でインストールに失敗する | 署名の異なるアプリがインストール済みです。スマートフォンから Unity Remote を削除して、もう一度インストール |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` でインストールに失敗する | 署名の異なるアプリがインストール済みです。スマートフォンから Mobile Remote for Unity を削除して、もう一度インストール |
 | 映像が止まり、別のタブがゲームを隠しているとスマートフォンに表示される | Simulator または Game タブを前面に出す。Unity は隠れたタブを描画しません |
 | 映像がカクつく | スマートフォンの省電力モードとリフレッシュレート、ゲーム自体の fps を確認。*Sharp* や *Ultra* だけでカクつくなら *Balanced* を使用 |
 | スマートフォンから音が出ない | スマートフォンのメディア音量を上げ、**Play sound on** を確認。FMOD Studio と Wwise の音は PC から出ます（下記参照） |
@@ -207,7 +207,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 - **Unity の状況**：2027 年 1 月 1 日の時点で、Unity の Issue Tracker にこのバグは見つかりませんでした。コンピュートシェーダーの使用時に起こる[類似の問題](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering)は *Won't Fix* としてクローズされています。
 - **影響**：ゲームのタブが見えている間は何も変わりません。スマートフォンが接続されていないときは、このパッケージは対策を行わないため、プレイ中のゲームを長時間隠さないでください。
 
-Unity がバグを修正したら、この対策とこの項目は削除する予定です。[測定結果と再現方法](https://github.com/jinhyeonseo01/UnityAndroidIOSRemote/tree/main/Docs/UnityBug-CoveredGameView)はリポジトリにあります（韓国語と英語）。
+Unity がバグを修正したら、この対策とこの項目は削除する予定です。[測定結果と再現方法](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView)はリポジトリにあります（韓国語と英語）。
 
 ## 非対応
 

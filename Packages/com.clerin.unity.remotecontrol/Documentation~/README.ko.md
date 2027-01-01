@@ -1,4 +1,4 @@
-# Clerin Unity Remote Control
+# Mobile Remote for Unity
 
 [English](../README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
@@ -25,7 +25,7 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 2. **+ > Install package from git URL**을 선택하고 아래 주소를 넣습니다. PC에 Git이 설치되어 있어야 합니다.
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## 휴대폰 준비(처음 한 번)
@@ -38,7 +38,7 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 
 ## 시작하기
 
-1. Unity에서 **Window > Unity Remote**를 엽니다. 창에는 항상 다음에 할 일이 표시됩니다.
+1. Unity에서 **Window > Mobile Remote**를 엽니다. 창에는 항상 다음에 할 일이 표시됩니다.
 2. **Install app**을 누릅니다. 앱이 설치되고 휴대폰에서 열립니다.
 3. **Play**를 누릅니다. 휴대폰에 게임이 나타납니다.
 
@@ -190,7 +190,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 | *Connect a phone by USB*가 사라지지 않음 | USB 디버깅, 케이블(충전만 되는 것도 있음), 휴대폰의 USB 모드(파일 전송) 확인 |
 | *Allow USB debugging* | 휴대폰에 뜬 메시지 확인 |
 | 두 번째 휴대폰이 **Phone**에 없음 | 그 휴대폰에서 **USB 디버깅 허용** 메시지 확인. 허용을 기다리는 휴대폰이 있으면 창에 표시됨 |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE`로 설치 실패 | 서명이 다른 앱이 이미 설치되어 있음. 휴대폰에서 Unity Remote를 지우고 다시 설치 |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE`로 설치 실패 | 서명이 다른 앱이 이미 설치되어 있음. 휴대폰에서 Mobile Remote for Unity를 지우고 다시 설치 |
 | 영상이 멈추고 휴대폰에 다른 탭이 게임을 가렸다고 나옴 | Simulator나 Game 탭을 앞으로 꺼내기. Unity는 가려진 탭을 그리지 않음 |
 | 화면이 끊김 | 휴대폰의 절전 모드와 화면 주사율, 게임 자체의 fps 확인. *Sharp*나 *Ultra*에서만 끊기면 *Balanced* 사용 |
 | 휴대폰에서 소리가 나지 않음 | 휴대폰의 미디어 음량을 높이고 **Play sound on** 확인. FMOD Studio와 Wwise의 소리는 PC에서 남(아래 참고) |
@@ -207,7 +207,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 - **Unity의 상황**: 2027년 1월 1일 기준으로 Unity 이슈 트래커에서 이 버그를 찾지 못했습니다. 컴퓨트 셰이더를 쓸 때 생기는 [비슷한 이슈](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering)는 *Won't Fix*로 닫혀 있습니다.
 - **달라지는 점**: 게임 탭이 보이는 동안에는 아무 차이가 없습니다. 휴대폰이 연결되지 않았을 때는 이 패키지가 막아 주지 않으므로, 플레이 중인 게임을 오래 가려 두지 마세요.
 
-Unity가 버그를 고치면 이 조치와 이 항목을 지울 예정입니다. [측정 결과와 재현 방법](https://github.com/jinhyeonseo01/UnityAndroidIOSRemote/tree/main/Docs/UnityBug-CoveredGameView)은 저장소에 있습니다.
+Unity가 버그를 고치면 이 조치와 이 항목을 지울 예정입니다. [측정 결과와 재현 방법](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView)은 저장소에 있습니다.
 
 ## 지원하지 않는 것
 

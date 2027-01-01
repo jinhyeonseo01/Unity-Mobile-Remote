@@ -2,7 +2,7 @@
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文**
 
-# Unity Android Remote
+# Mobile Remote for Unity
 
 **无需打包，直接从编辑器在真实手机上试玩你的 Unity 游戏。**
 
@@ -28,11 +28,11 @@
 1. 在 Package Manager 中选择 **+ > Install package from git URL**，输入以下地址：
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. 在手机上打开 **USB 调试**，并用 USB 连接。
-3. 打开 **Window > Unity Remote**，点击 **Install app**。
+3. 打开 **Window > Mobile Remote**，点击 **Install app**。
 4. 按下 **Play**。
 
 你需要在 Windows 上运行的 Unity 6000.7 或更高版本及 Android Build Support、使用 Input System 的项目，以及 Android 8.0 或更高版本的手机。手机准备、设置和故障排除请参阅[使用指南](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md)。

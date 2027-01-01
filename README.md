@@ -2,7 +2,7 @@
 
 **English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-# Unity Android Remote
+# Mobile Remote for Unity
 
 **Play your Unity game on a real phone, straight from the editor. No build needed.**
 
@@ -28,11 +28,11 @@ Press Play in the editor and the game appears on the phone in your hand. Touch i
 1. In the Package Manager, choose **+ > Install package from git URL**:
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 2. Turn on **USB debugging** on the phone and connect it by USB.
-3. Open **Window > Unity Remote** and press **Install app**.
+3. Open **Window > Mobile Remote** and press **Install app**.
 4. Press **Play**.
 
 You need Unity 6000.7 or newer on Windows with Android Build Support, a project that uses the Input System, and a phone with Android 8.0 or newer. The [full guide](Packages/com.clerin.unity.remotecontrol/README.md) covers phone setup, settings and troubleshooting.

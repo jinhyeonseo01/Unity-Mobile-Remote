@@ -42,7 +42,7 @@ namespace Clerin.UnityRemote
             m_Adb = adb;
             m_Routes = routes;
             m_Phones = phones.ToArray();
-            m_Thread = new Thread(Run) { IsBackground = true, Name = "Unity Remote Wi-Fi" };
+            m_Thread = new Thread(Run) { IsBackground = true, Name = "Mobile Remote Wi-Fi" };
             m_Thread.Start();
         }
 

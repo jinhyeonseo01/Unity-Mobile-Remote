@@ -56,7 +56,7 @@ namespace Clerin.UnityRemote
         {
             if (Application.platform != RuntimePlatform.WindowsEditor)
             {
-                problems.Add(new EnvironmentProblem("Unity Remote needs the Windows editor.", true));
+                problems.Add(new EnvironmentProblem("Mobile Remote needs the Windows editor.", true));
                 return;
             }
             if (SystemInfo.graphicsDeviceType is not (GraphicsDeviceType.Direct3D11 or GraphicsDeviceType.Direct3D12))

@@ -1,4 +1,4 @@
-# Clerin Unity Remote Control
+# Mobile Remote for Unity
 
 [English](../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文**
 
@@ -25,7 +25,7 @@
 2. 选择 **+ > Install package from git URL**，输入以下地址。电脑上必须已安装 Git。
 
    ```
-   https://github.com/jinhyeonseo01/UnityAndroidIOSRemote.git?path=/Packages/com.clerin.unity.remotecontrol
+   https://github.com/jinhyeonseo01/unity-mobile-remote.git?path=/Packages/com.clerin.unity.remotecontrol
    ```
 
 ## 准备手机（只需一次）
@@ -38,7 +38,7 @@
 
 ## 开始使用
 
-1. 在 Unity 中打开 **Window > Unity Remote**。窗口始终会显示下一步该做什么。
+1. 在 Unity 中打开 **Window > Mobile Remote**。窗口始终会显示下一步该做什么。
 2. 点击 **Install app**。应用会安装到手机上并自动打开。
 3. 按下 **Play**。游戏就会出现在手机上。
 
@@ -190,7 +190,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 | *Connect a phone by USB* 一直不消失 | 检查 USB 调试、数据线（有些只能充电）以及手机的 USB 模式（文件传输） |
 | *Allow USB debugging* | 在手机上确认提示 |
 | **Phone** 中没有第二部手机 | 在那部手机上确认**允许 USB 调试**的提示。有手机等待允许时，窗口会显示提示 |
-| 安装失败并显示 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | 手机上已有签名不同的同一应用。从手机上卸载 Unity Remote 后重新安装 |
+| 安装失败并显示 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | 手机上已有签名不同的同一应用。从手机上卸载 Mobile Remote for Unity 后重新安装 |
 | 画面停止，手机提示其他标签页遮住了游戏 | 将 Simulator 或 Game 标签页切换到最前面。Unity 不会绘制被遮住的标签页 |
 | 画面卡顿 | 检查手机的省电模式和刷新率，以及游戏自身的 fps。如果只有 *Sharp* 或 *Ultra* 卡顿，请使用 *Balanced* |
 | 手机没有声音 | 调高手机的媒体音量，并检查 **Play sound on**。FMOD Studio 和 Wwise 的声音由电脑播放（见下文） |
@@ -207,7 +207,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 - **Unity 的情况**：截至 2027 年 1 月 1 日，我们未在 Unity 问题跟踪器中找到此错误。一个使用计算着色器时出现的[类似问题](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering)已以 *Won't Fix* 关闭。
 - **影响**：游戏标签页可见时没有任何变化。未连接手机时，本包不会进行保护，因此请勿长时间遮住正在运行的游戏。
 
-Unity 修复该错误后，此措施和本节将被删除。[测量结果和复现方法](https://github.com/jinhyeonseo01/UnityAndroidIOSRemote/tree/main/Docs/UnityBug-CoveredGameView)在仓库中（韩语和英语）。
+Unity 修复该错误后，此措施和本节将被删除。[测量结果和复现方法](https://github.com/jinhyeonseo01/unity-mobile-remote/tree/main/Docs/UnityBug-CoveredGameView)在仓库中（韩语和英语）。
 
 ## 不支持的功能
 

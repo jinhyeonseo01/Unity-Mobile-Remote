@@ -8,7 +8,7 @@ namespace Clerin.UnityRemote
     [NoAutoStaticsCleanup]
     static class RemoteToolbar
     {
-        const string k_Path = "Unity Remote/Phone";
+        const string k_Path = "Mobile Remote/Phone";
         const double k_CheckSeconds = 0.5;
 
         static string s_Shown;
@@ -20,7 +20,7 @@ namespace Clerin.UnityRemote
             EditorApplication.update -= Update;
             EditorApplication.update += Update;
             s_Shown = Text;
-            return new MainToolbarButton(new MainToolbarContent(s_Shown, "Open Unity Remote"), RemoteWindow.Open);
+            return new MainToolbarButton(new MainToolbarContent(s_Shown, "Open Mobile Remote"), RemoteWindow.Open);
         }
 
         static string Text => RemoteHost.Status switch

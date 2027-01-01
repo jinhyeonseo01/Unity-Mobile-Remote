@@ -110,7 +110,7 @@ namespace Clerin.UnityRemote
         public static HelloMessage Read(WireReader r)
         {
             if (r.U32() != Wire.Magic)
-                throw new ProtocolException("Not a Unity Remote app");
+                throw new ProtocolException("Not the Mobile Remote app");
             return new HelloMessage
             {
                 Protocol = r.U16(),
