@@ -23,6 +23,8 @@ Press Play in the editor and the game appears on the phone in your hand. Touch i
 - **Leaves nothing behind.** It runs only in the editor, adds nothing to your builds and does not change your project settings.
 - **Tells you what is wrong.** One small window shows the next step and points out what keeps the game from running well.
 
+<img width="1286" height="723" alt="Animation160_2" src="https://github.com/user-attachments/assets/818ca123-6584-4360-86d9-600433e0e71d" />
+
 ## Quick start
 
 1. In the Package Manager, choose **+ > Install package from git URL**:
