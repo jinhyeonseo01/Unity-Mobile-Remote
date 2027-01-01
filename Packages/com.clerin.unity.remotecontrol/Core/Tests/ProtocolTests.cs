@@ -80,8 +80,8 @@ namespace Clerin.UnityRemote.Tests
         public void StateAndKeyboardBytesMatchTheApp()
         {
             var state = new WireWriter().State(new GameState(RemotePlayState.Playing,
-                RemoteOrientations.Portrait | RemoteOrientations.LandscapeLeft, RemoteStateFlags.ViewHidden, "Demo", null));
-            Assert.AreEqual("010502040044656d6f0000", Payload(state));
+                RemoteOrientations.Portrait | RemoteOrientations.LandscapeLeft, RemoteStateFlags.ViewHidden | RemoteStateFlags.Sound, "Demo", null));
+            Assert.AreEqual("010506040044656d6f0000", Payload(state));
             var field = new KeyboardField
             {
                 Id = 7, Revision = 3, Type = TouchScreenKeyboardType.NumberPad, Multiline = true, Limit = 20, Text = "한a", Placeholder = "Name",
@@ -99,6 +99,31 @@ namespace Clerin.UnityRemote.Tests
             Assert.AreEqual("380400002409000000", Payload(new WireWriter().VideoConfig(new Vector2Int(1080, 2340))));
             var sample = SensorSample.Read(new WireReader(Hex(k_Sensor)));
             Assert.AreEqual((RemoteSensor.Attitude, 0x0102030405060708, new Vector4(0.25f, 0.75f, 0.5f, 1)), (sample.Sensor, sample.PhoneTimeUs, sample.Value));
+        }
+
+        [Test]
+        public void SoundMessagesMatchTheApp()
+        {
+            var head = new WireWriter().Sound(0x0102030405060708, 48000, 4096);
+            Assert.AreEqual("080706050403020180bb0000", Payload(head));
+            Assert.AreEqual(12 + 4096, BitConverter.ToInt32(head.Array, head.Offset + 2));
+            var played = SoundPlayed.Read(new WireReader(Hex("0807060504030201 1817161514131211 02000000")));
+            Assert.AreEqual((0x0102030405060708, 0x1112131415161718, 2u), (played.MixedUs, played.HeardUs, played.Gaps));
+        }
+
+        [TestCase(1, new[] { 0.5f }, 0.5f, 0.5f)]
+        [TestCase(2, new[] { 0.5f, -0.25f }, 0.5f, -0.25f)]
+        [TestCase(2, new[] { 2f, -2f }, 1f, -1f)]
+        [TestCase(4, new[] { 0.1f, 0.2f, 0.1f, 0.2f }, 0.1707f, 0.3414f)]
+        [TestCase(5, new[] { 0.1f, 0.2f, 0.1f, 0f, 0.1f }, 0.1707f, 0.3414f)]
+        [TestCase(6, new[] { 0.1f, 0.2f, 0.1f, 0.9f, 0f, 0.1f }, 0.1707f, 0.3414f)]
+        [TestCase(8, new[] { 0.1f, 0.2f, 0f, 0.9f, 0.1f, 0f, 0f, 0.1f }, 0.1707f, 0.2707f)]
+        public void SoundIsMixedToStereo(int channels, float[] samples, float left, float right)
+        {
+            var bytes = Array.Empty<byte>();
+            Assert.AreEqual(4, SoundFormat.ToStereo(samples, channels, ref bytes));
+            Assert.AreEqual(left * 32767, BitConverter.ToInt16(bytes, 0), 1);
+            Assert.AreEqual(right * 32767, BitConverter.ToInt16(bytes, 2), 1);
         }
 
         [Test]

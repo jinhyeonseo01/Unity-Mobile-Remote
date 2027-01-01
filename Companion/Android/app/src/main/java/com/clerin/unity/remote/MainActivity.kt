@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Color
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -16,14 +18,17 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
+import java.nio.ByteBuffer
 
 /** Connects the parts of the app: what the editor sends goes to the screen, what the phone notices to the editor. */
 class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, SurfaceHolder.Callback {
     private val client = RemoteClient(this)
     private val screen = PhoneScreen(this)
     private val decoder = VideoDecoder(this) { screen.refreshPeriodNs }
+    private val backPresses = BackPresses()
     private lateinit var settings: PhoneSettings
     private lateinit var sensors: SensorSender
+    private lateinit var sound: SoundPlayer
 
     private lateinit var root: FrameLayout
     private lateinit var video: SurfaceView
@@ -43,6 +48,8 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sensors = SensorSender(this, client::send)
+        sound = SoundPlayer(getSystemService(AudioManager::class.java), client::sendSound)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         settings = PhoneSettings(this) {
             client.send(settings.message())
             runOnUiThread(status::updateChecks)
@@ -60,9 +67,24 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     @Deprecated("Replaced by the dispatcher on Android 13")
     override fun onBackPressed() = goBack()
 
-    /** Belongs to the game while it plays, as in a build. */
+    /** Belongs to the game while it plays, as in a build, except for the last of three quick presses. */
     private fun goBack() {
-        if (showingVideo) client.send(AppMessages.back()) else moveTaskToBack(true)
+        if (!showingVideo) {
+            moveTaskToBack(true)
+            return
+        }
+        if (backPresses.press(SystemClock.uptimeMillis())) {
+            quit()
+            return
+        }
+        client.send(AppMessages.back())
+        showNotice()
+    }
+
+    /** Disconnects without saying that the app was left, so the game goes on in the editor instead of pausing. */
+    private fun quit() {
+        client.stop()
+        finishAndRemoveTask()
     }
 
     override fun onConfigurationChanged(config: Configuration) {
@@ -182,18 +204,21 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
 
     private val updateNotice = object : Runnable {
         override fun run() {
-            notice.show(
-                when {
-                    !showingVideo -> null
-                    game.play == PlayState.PAUSED -> R.string.paused
-                    client.editorStalledMs() > STALL_NOTICE_MS -> R.string.editor_busy
-                    game.viewHidden -> R.string.view_hidden
-                    else -> null
-                }
-            )
+            showNotice()
             root.postDelayed(this, 200)
         }
     }
+
+    private fun showNotice() = notice.show(
+        when {
+            !showingVideo -> null
+            backPresses.isLastWarning(SystemClock.uptimeMillis()) -> R.string.back_to_close
+            game.play == PlayState.PAUSED -> R.string.paused
+            client.editorStalledMs() > STALL_NOTICE_MS -> R.string.editor_busy
+            game.viewHidden -> R.string.view_hidden
+            else -> null
+        }
+    )
 
     private fun showWaiting() {
         keyboard.hide()
@@ -277,6 +302,10 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
 
     override fun videoFrame(frameId: Long, captureUs: Long, keyFrame: Boolean, data: ByteArray, offset: Int, size: Int) =
         decoder.decode(frameId, captureUs, keyFrame, data, offset, size)
+
+    override fun sound(mixedUs: Long, sampleRate: Int, data: ByteBuffer) = sound.play(mixedUs, sampleRate, data)
+
+    override fun soundEnded() = sound.stop()
 
     // ---- decoder ----
 

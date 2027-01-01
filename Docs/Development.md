@@ -87,7 +87,7 @@ Native/Encoder/build/Release/encoder_test restart d3d12 1080 2340 20
 ## 새 버전 내기
 
 1. 인코더를 고쳤으면 DLL을 새로 빌드해 커밋한다. GitHub에서는 빌드하지 않는다.
-2. [재현 시험](UnityBug-CoveredGameView/README.md)을 다시 돌린다. 고쳐졌으면 `CoveredGameLimit.cs`와 `RemoteHost.Update`의 호출을 지운다.
+2. [재현 시험](UnityBug-CoveredGameView/README.md)을 다시 돌린다. 고쳐졌으면 `CoveredGameLimit.cs`와 `RemoteHost.Update`의 호출, README 8개의 안내(`Temporary: remove together with CoveredGameLimit.cs` 주석이 붙은 곳)를 지운다. 고쳐지지 않았으면 그대로 배포한다.
 3. 에디터 테스트와 휴대폰 확인을 하고 기본 브랜치에 올린다.
 4. GitHub의 **Actions > Release > Run workflow**에서 버전(예: `0.3.0`)을 적고 실행한다.
 5. 새 프로젝트에 git 주소로 설치해 패키지 README만 보고 끝까지 따라가 본다.

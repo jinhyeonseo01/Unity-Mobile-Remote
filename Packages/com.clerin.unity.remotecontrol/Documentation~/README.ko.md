@@ -6,6 +6,7 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 
 - 화면은 하드웨어로 압축한 H.264 영상으로 USB를 통해 전달됩니다. 캡처해서 휴대폰에 표시할 때까지 약 20–30 ms가 걸립니다(Galaxy S26 Ultra와 RTX 4080 SUPER로 [측정](#영상-설정-고르기)).
 - 터치, 센서, 키보드, 뒤로 가기 버튼이 게임에 전달됩니다.
+- 게임 소리가 휴대폰에서 납니다. Unity가 소리를 만든 뒤 약 60 ms가 걸립니다.
 - Device Simulator가 휴대폰의 해상도, 안전 영역, 방향, 언어를 따릅니다. 휴대폰을 돌리면 게임도 함께 돌아갑니다.
 - 에디터에서만 동작하며 게임 빌드에는 아무것도 추가하지 않습니다.
 
@@ -45,6 +46,10 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 
 다음부터는 휴대폰에서 앱을 열고 Play만 누르면 됩니다. 케이블을 뺐다가 다시 꽂으면 휴대폰이 알아서 다시 연결합니다.
 
+휴대폰이 여러 대면 창의 **Phone**에서 고르세요. 이 목록은 고를 것이 있을 때만 나옵니다. 고른 휴대폰은 에디터가 기억하며, 플레이 중에 다른 휴대폰을 연결해도 쓰던 휴대폰이 바뀌지 않습니다. 케이블과 [Wi-Fi](#wi-fi로-쓰기시험용)에 함께 연결된 휴대폰은 한 번만 나옵니다. 이때는 케이블을 쓰고, 케이블을 빼면 Wi-Fi로 넘어갑니다. 실제로 응답하는 휴대폰만 나오므로, Wi-Fi에서 벗어난 휴대폰은 약 10초 안에 사라집니다.
+
+플레이 중에 앱을 끄려면 뒤로 가기를 빠르게 세 번 누르세요. 두 번 누르면 휴대폰에 안내가 뜨고, 앱이 꺼져도 게임은 에디터에서 계속됩니다. 홈 화면으로 나가면 돌아올 때까지 게임이 일시정지됩니다.
+
 연결된 휴대폰이 없으면 Play는 평소처럼 동작합니다. 보기, 시뮬레이션 기기, 품질 단계가 원래 상태로 유지됩니다. 플레이 중에 휴대폰이 연결되면 그때 에디터가 휴대폰에 맞게 바뀝니다.
 
 준비된 씬으로 시험하려면 Package Manager에서 이 패키지의 **Samples**에 있는 **Remote Demo**를 가져오세요. 이 샘플은 Unity UI(`com.unity.ugui`)를 씁니다.
@@ -56,7 +61,7 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 | 터치 | Input System의 `Touchscreen`, `EnhancedTouch`, UI. 여러 손가락과 압력 지원 |
 | 센서 | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`. 게임이 `InputSystem.EnableDevice`로 켠 것만 전송 |
 | 키보드 | uGUI `InputField`, `TMP_InputField`, UI Toolkit `TextField`를 누르면 열림 |
-| 뒤로 가기 버튼 | Escape 키 |
+| 뒤로 가기 버튼 | Escape 키. 빠르게 세 번 누르면 앱이 꺼지고, 게임은 에디터에서 계속됨 |
 | 앱을 벗어나거나 돌아오기 | 게임이 일시정지되고 `OnApplicationFocus`와 `OnApplicationPause`가 호출됨 |
 | 화면 | `Screen`의 해상도, `dpi`, `safeArea`, `cutouts`, `orientation` |
 | 기기 정보 | `UnityEngine.Device.SystemInfo`의 모델, OS, 메모리. `UnityEngine.Device.Application`의 언어와 네트워크 종류 |
@@ -67,8 +72,9 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 
 | 설정 | 의미 |
 |---|---|
-| **Video** | 영상의 해상도, 프레임 속도, 비트레이트: *Smooth*, *Balanced*(기본값), *Sharp*, *Custom*. [아래 참고](#영상-설정-고르기) |
+| **Video** | 영상의 해상도, 프레임 속도, 비트레이트: *Smooth*, *Balanced*(기본값), *Sharp*, *Ultra*, *Custom*. [아래 참고](#영상-설정-고르기) |
 | **Show phone in** | *Device Simulator*(기본값), *Game View*(해상도만 따름), *Do Not Change*(바꾸지 않음) |
+| **Play sound on** | 소리가 날 곳: *Phone*(기본값), *Phone And Computer*(양쪽), *Computer*. 휴대폰이 없으면 항상 PC에서 남. [아래 참고](#소리) |
 | **Phone sensors** | 휴대폰의 센서를 쓸지 여부 |
 | **Pause with app** | 앱을 벗어나면 게임을 일시정지할지 여부 |
 | **Android quality level** | Android 빌드가 처음 쓰는 품질 단계로 플레이할지 여부. 다음 Play부터 적용 |
@@ -76,6 +82,14 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 플레이 중에도 설정을 바꿀 수 있고, 품질 단계를 뺀 나머지는 바로 적용됩니다. 게임과 연결은 계속 유지됩니다. 해상도, 프레임 속도, 비트레이트를 바꾸면 영상을 새로 시작하므로 화면이 0.1–0.2초쯤 멈춥니다.
 
 설정은 이 PC의 사용자별로 저장됩니다. 프로젝트 파일은 바뀌지 않습니다.
+
+## 소리
+
+게임의 `AudioListener`에 들리는 모든 소리가 휴대폰에서 스테레오로 납니다. 소리 크기는 휴대폰의 음량 버튼으로 조절합니다. 에디터의 *Mute Audio* 버튼은 PC 소리만 끕니다.
+
+- Unity가 소리를 만든 뒤 약 60 ms 후에 들립니다. 같은 순간의 화면보다 약 35 ms 늦습니다(Galaxy S26 Ultra로 측정). 리듬 게임처럼 정확한 박자가 중요하면 실제 빌드로 확인하세요.
+- 압축하지 않으며 약 1.5 Mbps를 씁니다. 별도의 연결을 쓰므로 영상과 터치를 늦추지 않습니다.
+- 소리가 늦게 도착하면 앱이 여유분을 조금 늘립니다. 앱을 연 뒤 첫 Play에서는 소리가 짧게 끊길 수 있습니다.
 
 ## 영상 설정 고르기
 
@@ -85,13 +99,13 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 
 | | 프리셋 | Custom |
 |---|---|---|
-| 해상도(짧은 변) | *Smooth*, *Balanced*: 1080. *Sharp*: 휴대폰 원래 해상도 | **Resolution**: 720, 1080 또는 *Original* |
-| 프레임 속도 | *Smooth*: 120. *Balanced*, *Sharp*: 60 | **Frame rate**: 30, 60 또는 120 |
+| 해상도(짧은 변) | *Smooth*, *Balanced*: 1080. *Sharp*, *Ultra*: 휴대폰 원래 해상도 | **Resolution**: 720, 1080 또는 *Original* |
+| 프레임 속도 | *Smooth*, *Ultra*: 120. *Balanced*, *Sharp*: 60 | **Frame rate**: 30, 60 또는 120 |
 | 비트레이트 | 항상 자동 | **Bitrate (Mbps)**: 0이면 자동, 또는 4–150 |
 
 다음은 양쪽에 똑같이 적용됩니다.
 
-- 휴대폰의 원래 해상도보다 크게 보내지 않고, 화면이 표시할 수 있는 것보다 많은 프레임을 보내지 않습니다. 60 Hz 휴대폰에서는 *Smooth*도 60 fps로 보냅니다.
+- 휴대폰의 원래 해상도보다 크게 보내지 않고, 화면이 표시할 수 있는 것보다 많은 프레임을 보내지 않습니다. 60 Hz 휴대폰에서는 *Smooth*와 *Ultra*도 60 fps로 보냅니다.
 - 비트레이트는 상한입니다. 케이블이나 휴대폰이 따라오지 못하면 저절로 낮아졌다가 나중에 회복합니다.
 - 자동 상한은 1080 × 2340, 60 fps에서 24 Mbps입니다. 픽셀 수에 비례해 늘고, 프레임 속도가 두 배가 되면 절반쯤 늘어납니다. 범위는 4–80 Mbps입니다.
 
@@ -102,6 +116,7 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 | *Smooth* | 1080 × 2340 | 120 fps | 36.4 Mbps | 36.3 Mbps | 2.7 Mbps | 23.1 ms |
 | *Balanced* | 1080 × 2340 | 60 fps | 24.0 Mbps | 23.9 Mbps | 1.4 Mbps | 23.9 ms |
 | *Sharp* | 1440 × 3120 | 60 fps | 42.7 Mbps | 42.4 Mbps | 1.9 Mbps | 26.6 ms |
+| *Ultra* | 1440 × 3120 | 120 fps | 64.7 Mbps | 64.7 Mbps | < 5 Mbps | 25.3 ms |
 
 *Custom*의 다른 조합입니다. 비트레이트는 자동, 씬은 복잡한 씬입니다.
 
@@ -112,7 +127,6 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 | 720 | 120 fps | 16.2 Mbps | 16.2 Mbps | 24.9 ms |
 | 1080 | 30 fps | 15.8 Mbps | 16.0 Mbps | 27.2 ms |
 | 1440 | 30 fps | 28.1 Mbps | 26.8 Mbps | 29.0 ms |
-| 1440 | 120 fps | 64.7 Mbps | 64.7 Mbps | 25.3 ms |
 
 1080, 60 fps의 복잡한 씬에서 비트레이트만 바꾼 결과입니다.
 
@@ -125,11 +139,44 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 
 *지연*은 프레임을 캡처해서 휴대폰 화면에 표시할 때까지의 시간이며, 측정마다 마지막 240프레임의 중앙값입니다. 휴대폰은 Galaxy S26 Ultra(1440 × 3120, 120 Hz), 그래픽 카드는 GeForce RTX 4080 SUPER입니다. 복잡한 씬은 움직이며 도는 상자 700개, 단순한 씬은 Remote Demo입니다. 지연의 대부분은 디스플레이의 다음 갱신을 기다리는 시간이라서, 잴 때마다 2–5 ms 차이가 나는 것은 정상입니다.
 
+### Wi-Fi로 쓰기(시험용)
+
+에디터는 Android의 무선 디버깅으로 `adb`에 연결된 휴대폰도 씁니다(Android 11 이상). 아직 창에서 연결할 수는 없어서 명령을 몇 번 실행해야 합니다.
+
+1. 휴대폰과 PC를 같은 네트워크에 연결하세요.
+2. 휴대폰에서 **설정 > 개발자 옵션 > 무선 디버깅**을 켜세요. **IP 주소 및 포트**가 나옵니다.
+3. PowerShell에서 Unity에 들어 있는 `adb`의 폴더로 이동해 그 주소로 연결하세요. `<Unity>`는 사용하는 에디터 버전의 폴더입니다.
+
+   ```powershell
+   cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
+   .\adb connect 192.168.1.20:37000
+   ```
+
+4. 휴대폰이 처음 보는 PC라서 실패하면, 휴대폰에서 **페어링 코드로 기기 페어링**을 누르세요. 거기에 나오는 주소(포트가 다릅니다)로 `adb pair`를 실행하고 코드를 입력한 뒤 3번을 다시 하세요. USB로 이미 허용한 PC는 대개 페어링이 필요 없습니다.
+
+   ```powershell
+   .\adb pair 192.168.1.20:42000
+   ```
+
+5. 케이블이 연결되어 있으면 빼고, 휴대폰에서 앱을 여세요. 창에 **over Wi-Fi**라고 나옵니다.
+
+무선 디버깅을 껐다 켜면 포트가 바뀝니다. 휴대폰을 찾지 못하면 그때 나오는 주소로 3번을 다시 하세요. 쓰지 않을 때는 무선 디버깅을 끄고, 믿을 수 있는 네트워크에서만 쓰세요.
+
+| 1440 × 3120, 120 fps | 케이블 | Wi-Fi |
+|---|---|---|
+| 지연(중앙값) | 22 ms | 27–28 ms |
+| 20프레임 중 1프레임이 넘는 지연 | 30 ms | 43–53 ms |
+| 실제로 표시한 프레임 | 119 fps | 92–111 fps |
+| 소리 지연 | 약 60 ms | 약 75–95 ms |
+
+같은 휴대폰과 PC에서 Remote Demo로 쟀습니다. 신호가 좋은 5 GHz Wi-Fi(802.11ac)였고 PC는 공유기에 유선으로 연결했으며, 약 27초씩 두 번 쟀습니다. 이 네트워크는 약 3초마다 0.6–0.8초 동안 응답이 느려졌고, 그때 화면이 끊기고 화질도 조금 떨어졌습니다. 결과는 네트워크에 따라 더 좋거나 나쁠 수 있으며, 케이블이 언제나 더 부드럽습니다.
+
 ### 어떤 것을 고를까
 
 - 처음에는 *Balanced*를 쓰세요.
 - 움직임이 더 부드러워야 하고 게임이 120 fps를 낸다면 *Smooth*.
 - 작은 글씨나 가는 선을 확인한다면 *Sharp*.
+- 둘 다 필요하고 게임이 휴대폰 원래 해상도에서 120 fps를 낸다면 *Ultra*.
 - 느린 PC, 허브, 휴대폰에서 화면이 끊긴다면 *Custom*에서 720, 60 fps로 하거나 비트레이트를 낮추세요.
 - 빠른 장면이 뭉개져 보인다면 *Custom*에서 비트레이트를 40–50 정도로 올리세요. 지나치게 높이면 지연만 늘어납니다.
 
@@ -142,24 +189,45 @@ Unity 에디터에서 플레이 중인 게임을 Android 휴대폰에서 보고 
 | *Android tools not found* | Unity Hub에서 이 에디터에 Android Build Support 추가 |
 | *Connect a phone by USB*가 사라지지 않음 | USB 디버깅, 케이블(충전만 되는 것도 있음), 휴대폰의 USB 모드(파일 전송) 확인 |
 | *Allow USB debugging* | 휴대폰에 뜬 메시지 확인 |
+| 두 번째 휴대폰이 **Phone**에 없음 | 그 휴대폰에서 **USB 디버깅 허용** 메시지 확인. 허용을 기다리는 휴대폰이 있으면 창에 표시됨 |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE`로 설치 실패 | 서명이 다른 앱이 이미 설치되어 있음. 휴대폰에서 Unity Remote를 지우고 다시 설치 |
 | 영상이 멈추고 휴대폰에 다른 탭이 게임을 가렸다고 나옴 | Simulator나 Game 탭을 앞으로 꺼내기. Unity는 가려진 탭을 그리지 않음 |
-| 화면이 끊김 | 휴대폰의 절전 모드와 화면 주사율, 게임 자체의 fps 확인. *Sharp*에서만 끊기면 *Balanced* 사용 |
+| 화면이 끊김 | 휴대폰의 절전 모드와 화면 주사율, 게임 자체의 fps 확인. *Sharp*나 *Ultra*에서만 끊기면 *Balanced* 사용 |
+| 휴대폰에서 소리가 나지 않음 | 휴대폰의 미디어 음량을 높이고 **Play sound on** 확인. FMOD Studio와 Wwise의 소리는 PC에서 남(아래 참고) |
+| PC에서 소리가 나지 않음 | 휴대폰에서 나고 있음. **Play sound on**을 *Phone And Computer*나 *Computer*로 변경 |
 | 터치가 먹지 않음 | 게임이 `Input.touches`를 쓰는지 확인(아래 참고) |
+
+<!-- Temporary: remove together with CoveredGameLimit.cs when Unity has fixed the bug. -->
+## Unity 버그 때문에 넣은 임시 조치
+
+휴대폰으로 플레이하는 동안 다른 탭이 Simulator나 Game 탭을 가리면, 이 패키지는 게임을 약 60 fps로 늦춥니다. Unity 에디터 자체의 버그를 막기 위한 임시 조치입니다.
+
+- **버그**: Direct3D 12에서 플레이 중인 게임이 다른 탭에 가려지면 Unity가 프레임 제한 없이 게임을 돌리고, 에디터 메모리가 초당 약 2 GB씩 늘어납니다. 실제 프로젝트에서는 1분 남짓 만에 약 50 GB까지 늘었습니다.
+- **이 패키지가 원인은 아님**: 패키지가 없는 빈 프로젝트에서도 일어납니다. Windows 11, GeForce RTX 4080 SUPER에서 Unity 6000.7.1f1로 쟀습니다. Direct3D 11에서는 나타나지 않았습니다.
+- **Unity의 상황**: 2027년 1월 1일 기준으로 Unity 이슈 트래커에서 이 버그를 찾지 못했습니다. 컴퓨트 셰이더를 쓸 때 생기는 [비슷한 이슈](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering)는 *Won't Fix*로 닫혀 있습니다.
+- **달라지는 점**: 게임 탭이 보이는 동안에는 아무 차이가 없습니다. 휴대폰이 연결되지 않았을 때는 이 패키지가 막아 주지 않으므로, 플레이 중인 게임을 오래 가려 두지 마세요.
+
+Unity가 버그를 고치면 이 조치와 이 항목을 지울 예정입니다. [측정 결과와 재현 방법](https://github.com/jinhyeonseo01/UnityAndroidIOSRemote/tree/main/Docs/UnityBug-CoveredGameView)은 저장소에 있습니다.
 
 ## 지원하지 않는 것
 
-- 아이폰, macOS와 Linux 에디터, Wi-Fi, 소리
+- 아이폰, macOS와 Linux 에디터
+- 창에서 Wi-Fi 연결하기. [무선 디버깅](#wi-fi로-쓰기시험용)으로 시험 삼아 쓸 수는 있음
 - 여러 휴대폰 동시 사용. 둘 이상 연결하면 한 대만 사용
 - 옛 `Input.touches`와 `Input.GetTouch`
 - 코드에서 `TouchScreenKeyboard.Open`으로 직접 여는 키보드, `TouchScreenKeyboard.area`와 `visible`
 - 진동, 카메라, 마이크, GPS
+- Unity의 `AudioListener`를 거치지 않는 소리: FMOD Studio, Wwise, 그리고 믹서 그룹 없이 *Bypass Listener Effects*를 켠 `AudioSource`. 이런 소리는 PC에서 남
 - `UnityEngine.SystemInfo`와 `UnityEngine.Application`에서 읽는 기기 정보. 이 값은 PC의 것이며, `UnityEngine.Device`에 있는 같은 이름의 클래스가 휴대폰의 값을 줌
 
 게임은 PC에서 실행됩니다. **성능, 발열, 메모리 사용량은 휴대폰에 실제로 빌드해서 확인하세요.**
 
-아직 시험하지 못한 것: Direct3D 11로 실행한 에디터, NVIDIA가 아닌 그래픽 카드, Android 12 이하에서의 키보드와 뒤로 가기 버튼.
+아직 시험하지 못한 것: Direct3D 11로 실행한 에디터, NVIDIA가 아닌 그래픽 카드, 플레이 중에 걸려 온 전화, Android 12 이하에서의 키보드와 뒤로 가기 버튼.
 
 ## 보안
 
-에디터는 PC 자신의 주소(127.0.0.1)에서만 연결을 받으며, 휴대폰은 USB 디버깅을 통해서만 접근합니다. 앱에는 인터넷 권한이 없습니다. 내려받은 앱은 이 패키지에 적힌 체크섬과 일치할 때만 설치합니다.
+에디터는 PC 자신의 주소(127.0.0.1)에서만 연결을 받으며, 휴대폰은 USB 디버깅이나 무선 디버깅을 통해서만 접근합니다. 앱에는 인터넷 권한이 없습니다. 내려받은 앱은 이 패키지에 적힌 체크섬과 일치할 때만 설치합니다.
+
+## 라이선스
+
+[Apache License 2.0](../LICENSE.md)입니다. 이 프로젝트나 고친 버전을 재배포할 때는 저작권 표시를 유지하고 [NOTICE](../NOTICE.md) 파일의 내용을 함께 넣어야 합니다. 이 도구로 만든 게임에는 이 프로젝트의 코드가 들어가지 않으므로 표시할 필요가 없습니다.

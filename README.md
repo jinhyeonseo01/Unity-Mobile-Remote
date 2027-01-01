@@ -6,7 +6,7 @@
 
 **Play your Unity game on a real phone, straight from the editor. No build needed.**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="Illustration: a game plays in the Unity editor's Device Simulator and on an Android phone connected by USB, with a finger dragging the cube" width="100%">
 
@@ -17,6 +17,7 @@
 Press Play in the editor and the game appears on the phone in your hand. Touch it, tilt it, turn it: the game reacts as if it were running there. Change a script or a value and try it again right away.
 
 - **Feels immediate.** About 20–30 ms from capture to the phone's display, at up to 120 fps.
+- **You hear it too.** The game's sound plays on the phone, and the PC stays silent if you like.
 - **Looks like the phone.** The Device Simulator takes on the connected phone's resolution, safe area, cutouts, orientation and language.
 - **Works with your game as it is.** Input arrives as ordinary Input System devices. There is nothing to add to your scenes or scripts.
 - **Leaves nothing behind.** It runs only in the editor, adds nothing to your builds and does not change your project settings.
@@ -37,20 +38,24 @@ Press Play in the editor and the game appears on the phone in your hand. Touch i
 You need Unity 6000.7 or newer on Windows with Android Build Support, a project that uses the Input System, and a phone with Android 8.0 or newer. The [full guide](Packages/com.clerin.unity.remotecontrol/README.md) covers phone setup, settings and troubleshooting.
 
 > [!TIP]
-> Import the **Remote Demo** sample from the Package Manager to try touch, pinch, buttons and tilt in a ready-made scene.
+> Import the **Remote Demo** sample from the Package Manager to try touch, pinch, buttons, tilt and sound in a ready-made scene.
 
 ## What works
 
-| | What reaches the game |
+| | What you get |
 |---|---|
 | **Touch** | Several fingers with pressure, through `Touchscreen`, `EnhancedTouch` and UI |
 | **Sensors** | Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light and proximity |
 | **Keyboard** | The phone's own keyboard for uGUI, TextMesh Pro and UI Toolkit text fields |
 | **Screen** | Resolution, DPI, safe area, cutouts and all four orientations, in both directions |
-| **System** | Back button, pausing when you leave the app, device model, language and network type |
-| **Video** | Presets from 1080 at 60 fps to the phone's own resolution or 120 fps, or your own values |
+| **System** | Back button (three quick presses close the app), pausing when you leave the app, device model, language and network type |
+| **Video** | Presets from 1080 at 60 fps up to the phone's own resolution at 120 fps, or your own values |
+| **Sound** | The game's sound on the phone, about 60 ms after Unity mixes it; the PC can stay silent |
 
-Not included yet: iPhones, macOS and Linux editors, Wi-Fi, sound, vibration and the old `Input.touches`. See [all limits](Packages/com.clerin.unity.remotecontrol/README.md#not-supported).
+Not included yet: iPhones, macOS and Linux editors, vibration, sound from FMOD Studio and Wwise, and the old `Input.touches`. See [all limits](Packages/com.clerin.unity.remotecontrol/README.md#not-supported).
+
+<!-- Temporary: remove together with CoveredGameLimit.cs when Unity has fixed the bug. -->
+**Known Unity bug:** on Direct3D 12, the editor's memory can grow by gigabytes per second while another tab covers the playing game. Until Unity fixes it, the package slows a covered game to about 60 fps while a phone is connected. See [the details](Packages/com.clerin.unity.remotecontrol/README.md#temporary-workaround-for-a-unity-bug).
 
 > [!NOTE]
 > The game still runs on your PC. Check performance, heat and memory use with a real build.
@@ -64,9 +69,14 @@ Pick a preset, or choose **Custom** and set the resolution, frame rate and bitra
 | **Smooth** | 1080 × 2340 | 120 fps | 36 Mbps | 23 ms | Fast action and scrolling |
 | **Balanced** (default) | 1080 × 2340 | 60 fps | 24 Mbps | 24 ms | Most games |
 | **Sharp** | 1440 × 3120, the phone's own | 60 fps | 43 Mbps | 27 ms | Small text and fine detail |
+| **Ultra** | 1440 × 3120, the phone's own | 120 fps | 65 Mbps | 25 ms | Fast movement at full detail |
 | **Custom** | 720, 1080 or the phone's own | 30, 60 or 120 fps | 4 to 150 Mbps, or automatic | 23–32 ms | Slow cables or PCs, or your own balance |
 
-*Data at most* is a limit, not a constant load. A picture that hardly changes needs far less: the demo scene used only 1–3 Mbps with the same presets. *Delay* is the median time from capturing a frame to the phone's display showing it, measured with a busy scene that reaches the limit.
+*Data at most* is a limit, not a constant load. A picture that hardly changes needs far less: the demo scene used less than 5 Mbps with every preset. *Delay* is the median time from capturing a frame to the phone's display showing it, measured with a busy scene that reaches the limit.
+
+Sound adds about 1.5 Mbps to any of these. It is heard about 35 ms after the matching picture and does not slow the picture down.
+
+Over Wi-Fi, with Android's wireless debugging, it works as an experiment: about 28 ms at 1440 × 3120 and 120 fps, but with short stutters. See [the comparison with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
 
 Every combination of resolution and frame rate, with automatic bitrate:
 
@@ -85,13 +95,14 @@ flowchart LR
     T["Touch, sensors,<br/>keyboard"]:::phone -- "control socket" --> I["Input System<br/>devices"]:::pc
     I --> G["Your game"]:::pc --> E["Hardware H.264<br/>encoder"]:::pc
     E -- "video socket" --> D["Hardware decoder<br/>and display"]:::phone
+    G --> A["The game's<br/>sound"]:::pc -- "sound socket" --> S["Speaker"]:::phone
     classDef phone fill:#ff7340,stroke:#c9501f,color:#1a0f0a
     classDef pc fill:#2f6fd0,stroke:#1f4f9a,color:#ffffff
 ```
 
 <sub>Orange: the phone. Blue: the Unity editor.</sub>
 
-The frame stays on the graphics card until it is compressed. Video and input use separate sockets, so a large picture never delays a touch. Frames are never queued: when the phone falls behind, the editor skips frames before encoding them. Both sockets go through `adb` over USB, and the editor listens only on the PC's own address.
+The frame stays on the graphics card until it is compressed. Input, video and sound use separate sockets, so a large picture delays neither a touch nor the sound. Frames are never queued: when the phone falls behind, the editor skips frames before encoding them. All sockets go through `adb` over USB, and the editor listens only on the PC's own address.
 
 ## Documentation
 
@@ -104,7 +115,11 @@ The frame stays on the graphics card until it is compressed. Video and input use
 
 ## What's next
 
-Sound first, then Wi-Fi. The [plan](REDESIGN_PLAN.md) (Korean) has the details.
+Smoother Wi-Fi that you can set up in the window. The [plan](REDESIGN_PLAN.md) (Korean) has the details.
+
+## License
+
+[Apache License 2.0](LICENSE). If you redistribute this project or a modified version, keep the copyright notices and include the contents of the [NOTICE](NOTICE) file. Games you make with it contain none of its code and need no notice.
 
 ---
 

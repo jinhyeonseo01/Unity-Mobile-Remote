@@ -21,24 +21,24 @@ namespace Clerin.UnityRemote
         public readonly RenderTexture Frame;
         public readonly IntPtr FramePointer;
 
-        VideoPipeline(int width, int height, VideoSettings settings, Vector2Int size, int bitrate, NativeEncoder encoder)
+        VideoPipeline(int width, int height, VideoSettings settings, Vector2Int size, int bitrate, bool wireless, NativeEncoder encoder)
         {
             Settings = settings;
             Size = size;
             Encoder = encoder;
-            Flow = new FlowControl(bitrate, settings.Fps);
+            Flow = new FlowControl(bitrate, settings.Fps, wireless);
             Screen = CreateTexture(width, height);
             Frame = CreateTexture(size.x, size.y);
             FramePointer = Frame.GetNativeTexturePtr();
         }
 
         /// <summary>Returns null and the reason when this machine cannot encode.</summary>
-        public static VideoPipeline Create(int width, int height, VideoSettings settings, out string error)
+        public static VideoPipeline Create(int width, int height, VideoSettings settings, bool wireless, out string error)
         {
             var size = settings.EncodeSize(width, height);
             var bitrate = settings.MaxBitrate(size);
             var encoder = NativeEncoder.Create(size.x, size.y, settings.Fps, bitrate, out error);
-            return encoder == null ? null : new VideoPipeline(width, height, settings, size, bitrate, encoder);
+            return encoder == null ? null : new VideoPipeline(width, height, settings, size, bitrate, wireless, encoder);
         }
 
         public bool Fits(int width, int height, VideoSettings settings) =>

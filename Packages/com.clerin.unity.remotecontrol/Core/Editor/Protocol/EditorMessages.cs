@@ -79,5 +79,9 @@ namespace Clerin.UnityRemote
         /// <summary>The start of the message; <paramref name="size"/> bytes of H.264 follow it.</summary>
         public static ArraySegment<byte> VideoFrame(this WireWriter w, ulong frameId, long capturedUs, bool keyFrame, int size) =>
             w.Begin(MessageType.VideoFrame).U64(frameId).I64(capturedUs).U8((byte)(keyFrame ? 1 : 0)).End(size);
+
+        /// <summary>The start of the message; <paramref name="size"/> bytes of 16 bit stereo samples follow it.</summary>
+        public static ArraySegment<byte> Sound(this WireWriter w, long mixedUs, int sampleRate, int size) =>
+            w.Begin(MessageType.Sound).I64(mixedUs).I32(sampleRate).End(size);
     }
 }

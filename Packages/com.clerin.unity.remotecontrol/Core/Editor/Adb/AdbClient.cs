@@ -15,9 +15,12 @@ namespace Clerin.UnityRemote
         public readonly string Serial;
         public readonly string Model;
         public readonly AdbDeviceState State;
+        /// <summary>adb's number for this connection; a phone that was plugged in again has a new one.</summary>
+        public readonly string Connection;
 
-        public AdbDevice(string serial, string model, AdbDeviceState state)
+        public AdbDevice(string serial, string model, AdbDeviceState state, string connection)
         {
+            Connection = connection;
             Serial = serial;
             Model = model;
             State = state;
@@ -25,9 +28,11 @@ namespace Clerin.UnityRemote
     }
 
     /// <summary>Talks to the adb server over its local socket, so no process is started per command.</summary>
-    static class AdbClient
+    sealed class AdbClient
     {
-        const int k_ServerPort = 5037;
+        readonly int m_ServerPort;
+
+        public AdbClient(int serverPort = 5037) => m_ServerPort = serverPort;
 
         public static string FindExecutable()
         {
@@ -50,11 +55,11 @@ namespace Clerin.UnityRemote
         }
 
         /// <summary>Starts the shared adb server if nothing listens yet.</summary>
-        public static void EnsureServer(string executable)
+        public static void EnsureServer(AdbClient adb, string executable)
         {
             try
             {
-                using (Connect()) { }
+                using (adb.Connect()) { }
             }
             catch (SocketException)
             {
@@ -90,9 +95,9 @@ namespace Clerin.UnityRemote
             return exited && process.ExitCode == 0;
         }
 
-        static TcpClient Connect() => new TcpClient("127.0.0.1", k_ServerPort) { NoDelay = true };
+        TcpClient Connect() => new TcpClient("127.0.0.1", m_ServerPort) { NoDelay = true };
 
-        public static TcpClient OpenDeviceTracker()
+        public TcpClient OpenDeviceTracker()
         {
             var client = Connect();
             try
@@ -124,16 +129,20 @@ namespace Clerin.UnityRemote
                     "unauthorized" or "authorizing" => AdbDeviceState.Unauthorized,
                     _ => AdbDeviceState.Offline,
                 };
-                var model = "";
+                string model = "", connection = "";
                 foreach (var field in fields)
+                {
                     if (field.StartsWith("model:"))
                         model = field.Substring(6).Replace('_', ' ');
-                devices.Add(new AdbDevice(fields[0], model, state));
+                    else if (field.StartsWith("transport_id:"))
+                        connection = field.Substring(13);
+                }
+                devices.Add(new AdbDevice(fields[0], model, state, connection));
             }
             return devices;
         }
 
-        public static void Reverse(string serial, string deviceSocket, int hostPort)
+        public void Reverse(string serial, string deviceSocket, int hostPort)
         {
             using var client = OpenDevice(serial, 3000);
             var stream = client.GetStream();
@@ -141,13 +150,21 @@ namespace Clerin.UnityRemote
             Expect(stream);
         }
 
-        public static void RemoveReverse(string serial, string deviceSocket)
+        /// <summary>Leaves the tunnel alone when it meanwhile leads to another editor.</summary>
+        public void RemoveReverse(string serial, string deviceSocket, int hostPort)
         {
+            using (var list = OpenDevice(serial, 1000))
+            {
+                Request(list.GetStream(), "reverse:list-forward");
+                if (!ReadText(list.GetStream()).Contains($"{deviceSocket} tcp:{hostPort}\n"))
+                    return;
+            }
             using var client = OpenDevice(serial, 1000);
             Request(client.GetStream(), "reverse:killforward:" + deviceSocket);
+            Expect(client.GetStream());
         }
 
-        public static string Shell(string serial, string command, int timeoutMs = 5000)
+        public string Shell(string serial, string command, int timeoutMs = 5000)
         {
             using var client = OpenDevice(serial, timeoutMs);
             var stream = client.GetStream();
@@ -156,7 +173,7 @@ namespace Clerin.UnityRemote
             return reader.ReadToEnd();
         }
 
-        static TcpClient OpenDevice(string serial, int timeoutMs)
+        TcpClient OpenDevice(string serial, int timeoutMs)
         {
             var client = Connect();
             client.ReceiveTimeout = client.SendTimeout = timeoutMs;

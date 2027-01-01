@@ -20,7 +20,9 @@ namespace Clerin.UnityRemote
         /// <summary>Fewer say little: the first frames of a stream are slow.</summary>
         const int k_EnoughFrames = 30;
 
-        Label m_Title, m_Detail, m_Stats, m_VideoSummary, m_Facts;
+        Label m_Title, m_Detail, m_Waiting, m_Stats, m_VideoSummary, m_Facts;
+        PopupField<string> m_Phones;
+        IReadOnlyList<Phone> m_ShownPhones;
         Foldout m_Environment;
         VisualElement m_Problems, m_Custom;
         Button m_Action;
@@ -54,11 +56,28 @@ namespace Clerin.UnityRemote
             view.RegisterValueChangedCallback(e => RemoteSettings.View = (RemoteView)e.newValue);
             root.Add(m_Title);
             root.Add(m_Detail);
+            m_Waiting = new Label("Another phone waits for you to allow USB debugging on it.") { style = { marginTop = 4, opacity = 0.7f, whiteSpace = WhiteSpace.Normal } };
+            root.Add(m_Waiting);
+            m_Phones = new PopupField<string>("Phone")
+            {
+                formatSelectedValueCallback = PhoneName,
+                formatListItemCallback = PhoneName,
+                tooltip = "Which phone to play on. The editor remembers it. A phone on a cable and on Wi-Fi is listed once and uses the cable.",
+                style = { marginTop = 10, marginLeft = 0, marginRight = 0 },
+            };
+            m_Phones.RegisterValueChangedCallback(e => RemoteHost.ChoosePhone(e.newValue));
+            root.Add(m_Phones);
             root.Add(m_Action);
             root.Add(m_Stats);
             AddEnvironment(root);
             AddVideoSettings(root);
             root.Add(view);
+            var sound = new EnumField("Play sound on", RemoteSettings.Sound)
+            {
+                tooltip = "Where the game is heard while it plays on the phone. Without a phone, always on the computer.",
+            };
+            sound.RegisterValueChangedCallback(e => RemoteSettings.Sound = (RemoteSound)e.newValue);
+            root.Add(sound);
             root.Add(Setting("Phone sensors", "Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light and proximity.",
                 RemoteSettings.Sensors, v => RemoteSettings.Sensors = v));
             root.Add(Setting("Pause with app", "Leaving the app on the phone pauses the game and calls OnApplicationPause, like on Android.",
@@ -83,7 +102,7 @@ namespace Clerin.UnityRemote
         {
             var preset = new EnumField("Video", RemoteSettings.Preset)
             {
-                tooltip = "Smooth: 1080, 120 fps.\nBalanced: 1080, 60 fps.\nSharp: the phone's own resolution, 60 fps.\nChanges apply at once, also while playing.",
+                tooltip = "Smooth: 1080, 120 fps.\nBalanced: 1080, 60 fps.\nSharp: the phone's own resolution, 60 fps.\nUltra: the phone's own resolution, 120 fps.\nChanges apply at once, also while playing.",
                 style = { marginTop = 12 },
             };
             m_VideoSummary = new Label { style = { marginLeft = 3, marginBottom = 4, opacity = 0.7f, whiteSpace = WhiteSpace.Normal } };
@@ -119,7 +138,15 @@ namespace Clerin.UnityRemote
 
         PopupField<int> Choice(string label, string tooltip, List<int> choices, int value, Func<int, string> format, Action<int> changed)
         {
-            var field = new PopupField<int>(label, choices, choices.Contains(value) ? value : choices[1], format, format) { tooltip = tooltip };
+            // Not through the constructor: among numbers, it takes the value for an index.
+            var field = new PopupField<int>(label)
+            {
+                choices = choices,
+                formatSelectedValueCallback = format,
+                formatListItemCallback = format,
+                tooltip = tooltip,
+            };
+            field.SetValueWithoutNotify(value);
             field.RegisterValueChangedCallback(e =>
             {
                 changed(e.newValue);
@@ -133,6 +160,34 @@ namespace Clerin.UnityRemote
             var toggle = new Toggle(label) { value = value, tooltip = tooltip };
             toggle.RegisterValueChangedCallback(e => changed(e.newValue));
             return toggle;
+        }
+
+        /// <summary>Only with a choice to make.</summary>
+        void RefreshPhones(PhoneLink link)
+        {
+            var phones = link?.Phones ?? Array.Empty<Phone>();
+            m_Waiting.style.display = phones.Count > 0 && link.HasUnauthorized ? DisplayStyle.Flex : DisplayStyle.None;
+            m_Phones.style.display = phones.Count > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            m_Phones.SetEnabled(!RemoteHost.Installing);
+            if (phones.Count < 2)
+                return;
+            if (phones != m_ShownPhones)
+            {
+                m_ShownPhones = phones;
+                m_Phones.choices = phones.Select(p => p.Id).ToList();
+            }
+            m_Phones.SetValueWithoutNotify(link.Id);
+        }
+
+        string PhoneName(string id)
+        {
+            if (m_ShownPhones?.FirstOrDefault(p => p.Id == id) is not { } phone)
+                return "";
+            var name = phone.Model;
+            // Two phones of the same model.
+            if (m_ShownPhones.Count(p => p.Model == phone.Model) > 1)
+                name += $" (…{id.Substring(Math.Max(0, id.Length - 4))})";
+            return $"{name}, {(phone.Route.IsWireless ? "Wi-Fi" : "USB")}";
         }
 
         void RefreshVideoSettings()
@@ -175,6 +230,7 @@ namespace Clerin.UnityRemote
         void Refresh()
         {
             var phone = RemoteHost.Phone;
+            var over = phone == null ? "" : phone.IsWireless ? " over Wi-Fi" : " over USB";
             var (title, detail, action) = RemoteHost.Status switch
             {
                 RemoteStatus.AdbMissing => ("Android tools not found", "Install Android Build Support in the Unity Hub.", null),
@@ -183,9 +239,9 @@ namespace Clerin.UnityRemote
                 RemoteStatus.AppMissing => (phone.Model, "The Unity Remote app is not installed.", "Install app"),
                 RemoteStatus.AppOutdated => (phone.Model, "The app on the phone is too old for this package.", "Update app"),
                 RemoteStatus.PackageOutdated => (phone.Model, "The app on the phone is too new for this package. Update the package in the Package Manager.", null),
-                RemoteStatus.OpenApp => (phone.Model, "Ready to connect.", "Open app on phone"),
-                RemoteStatus.Connected => (RemoteHost.Device?.Model ?? "Connected", EditorApplication.isPlaying ? "Waiting for video." : "Press Play to start.", EditorApplication.isPlaying ? null : "Play"),
-                _ => (RemoteHost.Device?.Model ?? "Connected", "Streaming.", null),
+                RemoteStatus.OpenApp => (phone.Model, $"Ready to connect{over}.", "Open app on phone"),
+                RemoteStatus.Connected => (RemoteHost.Device?.Model ?? "Connected", EditorApplication.isPlaying ? "Waiting for video." : $"Connected{over}. Press Play to start.", EditorApplication.isPlaying ? null : "Play"),
+                _ => (RemoteHost.Device?.Model ?? "Connected", $"Streaming{over}.", null),
             };
             if (RemoteHost.Installing)
                 (detail, action) = ("Installing the app…", null);
@@ -196,6 +252,7 @@ namespace Clerin.UnityRemote
             m_Action.text = action ?? "";
             m_Action.style.display = action == null ? DisplayStyle.None : DisplayStyle.Flex;
 
+            RefreshPhones(phone);
             RefreshVideoSettings();
             if (EditorApplication.timeSinceStartup >= m_NextCheck)
             {
@@ -220,7 +277,8 @@ namespace Clerin.UnityRemote
                 return;
             m_NextStats = EditorApplication.timeSinceStartup + k_StatsSeconds;
             m_Stats.text = $"{report.Total:0} ms  ·  {report.Fps:0} fps  ·  {video.Bitrate / 1e6f:0.0} Mbps  ·  {video.Size.x}×{video.Size.y}\n" +
-                $"encode {report.Encode:0.0}  usb {report.Transport:0.0}  decode {report.Decode:0.0}  display {report.Display:0.0}";
+                $"encode {report.Encode:0.0}  {(RemoteHost.Phone is { IsWireless: true } ? "wi-fi" : "usb")} {report.Transport:0.0}  decode {report.Decode:0.0}  display {report.Display:0.0}" +
+                (RemoteHost.Sound is { Latency: > 0 } sound ? $"\nsound {sound.Latency:0} ms" : "");
         }
 
         void OnAction()

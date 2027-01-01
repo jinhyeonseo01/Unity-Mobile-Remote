@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Clerin.UnityRemote
 {
-    enum SocketRole : byte { Control = 0, Video = 1 }
+    enum SocketRole : byte { Control = 0, Video = 1, Sound = 2 }
 
     enum HelloResult : byte
     {
@@ -29,6 +29,8 @@ namespace Clerin.UnityRemote
         InsideSafeArea = 1,
         /// <summary>Another tab covers the game in the editor, so Unity does not render it.</summary>
         ViewHidden = 2,
+        /// <summary>The phone should open a sound socket.</summary>
+        Sound = 4,
     }
 
     enum RemoteKey : byte { Back = 1 }
@@ -239,6 +241,19 @@ namespace Clerin.UnityRemote
             Caret = r.I32(),
             Text = r.Str(),
         };
+    }
+
+    /// <summary>Sent about once a second while the phone plays sound.</summary>
+    struct SoundPlayed
+    {
+        /// <summary>When a sample left Unity's mixer, on the editor's clock.</summary>
+        public long MixedUs;
+        /// <summary>When the same sample leaves the speaker, on the phone's clock.</summary>
+        public long HeardUs;
+        /// <summary>How often the phone ran out of sound on this connection.</summary>
+        public uint Gaps;
+
+        public static SoundPlayed Read(WireReader r) => new SoundPlayed { MixedUs = r.I64(), HeardUs = r.I64(), Gaps = r.U32() };
     }
 
     struct SensorSample

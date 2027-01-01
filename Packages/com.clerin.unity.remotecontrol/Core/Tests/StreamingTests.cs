@@ -142,7 +142,7 @@ namespace Clerin.UnityRemote.Tests
         [Test]
         public void AtMostTwoFramesAreInFlight()
         {
-            var flow = new FlowControl(20_000_000, 60);
+            var flow = new FlowControl(20_000_000, 60, false);
             flow.Captured(1, 0);
             Assert.IsTrue(flow.CanCapture(1000));
             flow.Captured(2, 1000);
@@ -151,10 +151,26 @@ namespace Clerin.UnityRemote.Tests
             Assert.IsTrue(flow.CanCapture(3000));
         }
 
+        [TestCase(30, 2)]
+        [TestCase(60, 4)]
+        [TestCase(120, 8)]
+        public void WirelessRidesOutAShortStandstill(int fps, int frames)
+        {
+            var flow = new FlowControl(20_000_000, fps, true);
+            for (var i = 0; i < frames; i++)
+            {
+                Assert.IsTrue(flow.CanCapture(0));
+                flow.Captured((ulong)i, 0);
+            }
+            Assert.IsFalse(flow.CanCapture(0));
+            for (var i = 0; i < frames; i++)
+                Assert.IsFalse(flow.Confirmed((ulong)i, 15_000), "Ordinary Wi-Fi delay must not cost quality");
+        }
+
         [Test]
         public void LostFrameDoesNotStopTheStream()
         {
-            var flow = new FlowControl(20_000_000, 60);
+            var flow = new FlowControl(20_000_000, 60, false);
             flow.Captured(1, 0);
             flow.Captured(2, 0);
             Assert.IsFalse(flow.CanCapture(500_000));
@@ -164,7 +180,7 @@ namespace Clerin.UnityRemote.Tests
         [Test]
         public void BitrateFallsQuicklyAndRecoversSlowly()
         {
-            var flow = new FlowControl(20_000_000, 60);
+            var flow = new FlowControl(20_000_000, 60, false);
             var changes = 0;
             for (ulong i = 0; i < 3; i++)
                 changes += flow.Confirmed(i, 20_000) ? 1 : 0;
@@ -202,6 +218,7 @@ namespace Clerin.UnityRemote.Tests
             Assert.AreEqual(120, smooth.LimitTo(120.00002f).Fps);
             Assert.AreEqual(60, smooth.LimitTo(59.94f).Fps);
             Assert.AreEqual(new Vector2Int(1440, 3120), VideoSettings.For(VideoPreset.Sharp, default).EncodeSize(1440, 3120));
+            Assert.AreEqual(VideoSettings.For(VideoPreset.Sharp, default), VideoSettings.For(VideoPreset.Ultra, default).LimitTo(60));
             var size = new Vector2Int(1080, 2340);
             Assert.AreEqual(24_000_000, VideoSettings.For(VideoPreset.Balanced, default).MaxBitrate(size), 1000);
             Assert.Less(smooth.MaxBitrate(size), 48_000_000);

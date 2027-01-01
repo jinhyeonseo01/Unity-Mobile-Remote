@@ -4,29 +4,34 @@ namespace Clerin.UnityRemote
 {
     /// <summary>
     /// Never lets frames queue up between the editor and the phone: a new frame is captured only while
-    /// fewer than <see cref="k_MaxInFlight"/> are unconfirmed. Also lowers the bitrate when delivery slows down.
-    /// Thread safe.
+    /// few are unconfirmed. Also lowers the bitrate when delivery slows down. Thread safe.
+    /// Wi-Fi stands still for some 30 ms now and then. There, more frames may be on their way: a little more delay
+    /// at such a moment is better than a stutter.
     /// </summary>
     sealed class FlowControl
     {
-        const int k_MaxInFlight = 2;
+        const int k_MinInFlight = 2;
+        const int k_WirelessInFlightUs = 60_000;
+        const int k_WirelessSlowUs = 20_000;
         const int k_MinBitrate = 3_000_000;
         const int k_SlowFramesToDrop = 3;
         const int k_FastFramesToRaise = 48;
         const long k_LostAfterUs = 1_000_000;
 
         readonly Dictionary<ulong, long> m_InFlight = new Dictionary<ulong, long>();
+        readonly int m_MaxInFlight;
         readonly long m_SlowUs;
         readonly int m_MaxBitrate;
         int m_SlowFrames;
         int m_FastFrames;
 
-        public FlowControl(int maxBitrate, int fps)
+        public FlowControl(int maxBitrate, int fps, bool wireless)
         {
             m_MaxBitrate = maxBitrate;
             Bitrate = maxBitrate;
-            // Delivery that takes longer than half a frame leaves no room for the rest of the pipeline.
-            m_SlowUs = 500_000 / fps;
+            // By cable, delivery that takes longer than half a frame leaves no room for the rest of the pipeline.
+            m_SlowUs = wireless ? k_WirelessSlowUs : 500_000 / fps;
+            m_MaxInFlight = wireless ? System.Math.Max(k_MinInFlight, k_WirelessInFlightUs * fps / 1_000_000 + 1) : k_MinInFlight;
         }
 
         public int Bitrate { get; private set; }
@@ -45,7 +50,7 @@ namespace Clerin.UnityRemote
         {
             lock (m_InFlight)
             {
-                if (m_InFlight.Count < k_MaxInFlight)
+                if (m_InFlight.Count < m_MaxInFlight)
                     return true;
                 // The encoder may drop a frame it could not take; such a frame is never confirmed.
                 ulong lost = 0;

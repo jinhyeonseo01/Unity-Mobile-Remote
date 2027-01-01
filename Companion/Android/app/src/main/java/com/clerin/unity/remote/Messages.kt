@@ -47,6 +47,8 @@ class GameState(val play: PlayState, val orientations: Int, private val flags: I
     val insideSafeArea get() = flags and 1 != 0
     /** Another tab covers the game in the editor. */
     val viewHidden get() = flags and 2 != 0
+    /** The phone should play the game's sound. */
+    val hasSound get() = flags and 4 != 0
 }
 
 /** A text field of the game that has focus in the editor. */
@@ -101,6 +103,9 @@ object AppMessages {
 
     fun videoShown(frameId: Long, decodedUs: Long, shownUs: Long) =
         Message(Protocol.VIDEO_SHOWN).i64(frameId).i64(decodedUs).i64(shownUs)
+
+    /** A sample that was mixed at [mixedUs] on the editor's clock leaves the speaker at [heardUs] on the phone's. */
+    fun soundPlayed(mixedUs: Long, heardUs: Long, gaps: Int) = Message(Protocol.SOUND_PLAYED).i64(mixedUs).i64(heardUs).i32(gaps)
 
     fun needKeyFrame() = Message(Protocol.VIDEO_NEED_KEY_FRAME)
 

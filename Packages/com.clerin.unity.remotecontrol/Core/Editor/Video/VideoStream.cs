@@ -15,6 +15,7 @@ namespace Clerin.UnityRemote
 
         readonly Connection m_Connection;
         readonly ClockSync m_Clock;
+        readonly bool m_Wireless;
         readonly CommandBuffer m_Commands = new CommandBuffer { name = "Unity Remote" };
         readonly byte[] m_Packet = new byte[k_MaxPacket];
 
@@ -25,11 +26,12 @@ namespace Clerin.UnityRemote
         long m_NextCaptureUs;
         VideoSettings m_Settings;
 
-        public VideoStream(Connection connection, ClockSync clock, VideoSettings settings)
+        public VideoStream(Connection connection, ClockSync clock, VideoSettings settings, bool wireless)
         {
             m_Connection = connection;
             m_Clock = clock;
             m_Settings = settings;
+            m_Wireless = wireless;
         }
 
         public LatencyStats Latency { get; } = new LatencyStats();
@@ -109,7 +111,7 @@ namespace Clerin.UnityRemote
             if (m_Pipeline is { } current && current.Fits(width, height, m_Settings))
                 return current;
             Release();
-            var pipeline = VideoPipeline.Create(width, height, m_Settings, out var error);
+            var pipeline = VideoPipeline.Create(width, height, m_Settings, m_Wireless, out var error);
             if (pipeline == null)
             {
                 m_Error = error;

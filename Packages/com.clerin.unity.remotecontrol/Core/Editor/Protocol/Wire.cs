@@ -53,6 +53,9 @@ namespace Clerin.UnityRemote
         VideoShown = 21,
         VideoNeedKeyFrame = 22,
 
+        // Phone to editor, sound socket.
+        SoundPlayed = 30,
+
         // Editor to phone, control socket.
         Ping = 40,
         State = 41,
@@ -62,6 +65,9 @@ namespace Clerin.UnityRemote
         // Editor to phone, video socket.
         VideoConfig = 50,
         VideoFrame = 51,
+
+        // Editor to phone, sound socket.
+        Sound = 60,
     }
 
     /// <summary>Growable little-endian writer that keeps room for the message header.</summary>

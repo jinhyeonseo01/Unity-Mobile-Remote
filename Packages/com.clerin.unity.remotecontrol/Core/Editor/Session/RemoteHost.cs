@@ -21,8 +21,10 @@ namespace Clerin.UnityRemote
     static class RemoteHost
     {
         const string k_PortKey = "Clerin.UnityRemote.Port";
-        /// <summary>Set in SessionState to leave USB phones alone, for tests that act as the phone on <see cref="Port"/>.</summary>
+        /// <summary>Set in SessionState to leave phones alone, for tests that act as the phone on <see cref="Port"/>.</summary>
         const string k_NoPhoneKey = "Clerin.UnityRemote.NoPhone";
+        /// <summary>The phone in use, so that it stays the same one after a script reload.</summary>
+        const string k_PhoneKey = "Clerin.UnityRemote.Phone";
 
         // Exist as long as the editor's scripts.
         static RemoteServer s_Server;
@@ -37,9 +39,10 @@ namespace Clerin.UnityRemote
         static readonly object s_SessionLock = new object();
         static volatile PhoneSession s_Session;
 
-        // Exist as long as the game plays; the stream only with a phone.
+        // Exist as long as the game plays; the streams only with a phone.
         static GameFrames s_Frames;
         static volatile VideoStream s_Video;
+        static volatile SoundStream s_Sound;
 
         static RemoteHost()
         {
@@ -62,11 +65,14 @@ namespace Clerin.UnityRemote
         /// <summary>Where the app connects to, or 0.</summary>
         public static int Port => s_Server?.Port ?? 0;
 
-        /// <summary>The USB side: whether a phone is plugged in and has the app. Null before the first update.</summary>
+        /// <summary>The adb side: which phones there are, and whether the current one has the app. Null before the first update.</summary>
         public static PhoneLink Phone => s_Phone;
 
         /// <summary>Null unless the game plays on a phone.</summary>
         public static VideoStream Video => s_Video;
+
+        /// <summary>Null unless the phone plays the game's sound.</summary>
+        public static SoundStream Sound => s_Sound;
 
         /// <summary>Why the app on the phone should be updated although it still works, or null.</summary>
         public static string AppUpdateReason => s_App?.UpdateReason(s_Phone?.AppVersion, s_Phone?.AppHash);
@@ -113,8 +119,9 @@ namespace Clerin.UnityRemote
             s_Server = new RemoteServer(SessionState.GetInt(k_PortKey, 0), package.version, PlayerSettings.productName, Serve);
             SessionState.SetInt(k_PortKey, s_Server.Port);
             if (!SessionState.GetBool(k_NoPhoneKey, false))
-                s_Phone = new PhoneLink(s_Server.Port);
-            s_Heartbeat = new Heartbeat(() => s_Session, () => s_Phone?.OpenTunnel());
+                s_Phone = new PhoneLink(new AdbClient(), AdbClient.FindExecutable(), s_Server.Port, RemoteSettings.Phone,
+                    SessionState.GetString(k_PhoneKey, null), () => s_Session != null, PhoneMoved);
+            s_Heartbeat = new Heartbeat(() => s_Session);
             OnPlayModeChanged(EditorApplication.isPlaying ? PlayModeStateChange.EnteredPlayMode : PlayModeStateChange.EnteredEditMode);
         }
 
@@ -129,9 +136,7 @@ namespace Clerin.UnityRemote
             {
                 try
                 {
-                    if (phone.InstallApp(app.Get(), out var error))
-                        phone.LaunchApp();
-                    else
+                    if (!phone.InstallApp(app.Get(), out var error))
                         s_InstallError = error;
                 }
                 catch (IOException e)
@@ -141,6 +146,14 @@ namespace Clerin.UnityRemote
             });
         }
 
+        /// <summary>Plays on another phone from now on, and prefers it in the future.</summary>
+        public static void ChoosePhone(string id)
+        {
+            RemoteSettings.Phone = id;
+            s_InstallError = null;
+            s_Phone?.Choose(id);
+        }
+
         static void Stop(bool closeTunnel)
         {
             EndPlay();
@@ -148,18 +161,36 @@ namespace Clerin.UnityRemote
             s_Heartbeat = null;
             s_Server?.Dispose();
             s_Server = null;
+            if (s_Phone != null)
+                SessionState.SetString(k_PhoneKey, s_Phone.Id ?? "");
             s_Phone?.Dispose(closeTunnel);
             s_Phone = null;
         }
 
-        // ---- connection threads ----
+        // ---- other threads ----
+
+        /// <summary>The app comes back by itself within a second, from the phone and over the connection used now.</summary>
+        static void PhoneMoved()
+        {
+            if (s_Server is { } server)
+                server.LastGreeting = HelloResult.Ok;
+            s_Session?.Dispose();
+        }
 
         static void Serve(Connection connection, HelloMessage hello)
         {
-            if (hello.Role == SocketRole.Control)
-                ServeControl(connection, hello.ClientId);
-            else
-                ServeVideo(connection, hello.ClientId);
+            switch (hello.Role)
+            {
+                case SocketRole.Control:
+                    ServeControl(connection, hello.ClientId);
+                    break;
+                case SocketRole.Video:
+                    ServeVideo(connection, hello.ClientId);
+                    break;
+                case SocketRole.Sound:
+                    ServeSound(connection, hello.ClientId);
+                    break;
+            }
         }
 
         static void ServeControl(Connection connection, ulong clientId)
@@ -208,6 +239,20 @@ namespace Clerin.UnityRemote
             }
         }
 
+        static void ServeSound(Connection connection, ulong clientId)
+        {
+            var session = s_Session;
+            if (session == null || session.ClientId != clientId)
+                return;
+            session.AttachSound(connection);
+            while (true)
+            {
+                var payload = new WireReader(connection.Read(out var type));
+                if (s_Sound is { } sound && sound.Owns(connection))
+                    sound.Receive(type, payload);
+            }
+        }
+
         // ---- main thread ----
 
         static void OnPlayModeChanged(PlayModeStateChange change)
@@ -248,6 +293,7 @@ namespace Clerin.UnityRemote
             AppSwitch.Reset();
             s_Input.End(s_Session);
             CloseVideo();
+            CloseSound();
         }
 
         static void CloseVideo()
@@ -256,6 +302,13 @@ namespace Clerin.UnityRemote
             var video = s_Video;
             s_Video = null;
             video?.Dispose();
+        }
+
+        static void CloseSound()
+        {
+            var sound = s_Sound;
+            s_Sound = null;
+            sound?.Dispose();
         }
 
         static void Update()
@@ -269,6 +322,7 @@ namespace Clerin.UnityRemote
             AppSwitch.Update(session != null);
             s_Input.Update(session);
             UpdateVideo(session);
+            UpdateSound(session);
             PhoneView.Update(session?.Device, session?.Environment);
             if (step)
                 s_Video?.CaptureStep();
@@ -282,6 +336,8 @@ namespace Clerin.UnityRemote
             var flags = PlayerSettings.Android.renderOutsideSafeArea ? 0 : RemoteStateFlags.InsideSafeArea;
             if (ViewHidden)
                 flags |= RemoteStateFlags.ViewHidden;
+            if (s_Frames != null && RemoteSettings.Sound != RemoteSound.Computer)
+                flags |= RemoteStateFlags.Sound;
             return new GameState(play, PhoneView.Orientations, flags, PlayerSettings.productName, s_Video?.Error);
         }
 
@@ -296,10 +352,26 @@ namespace Clerin.UnityRemote
             if (session.Video is { IsOpen: true } connection && !(s_Video?.Owns(connection) ?? false))
             {
                 CloseVideo();
-                s_Video = new VideoStream(connection, session.Clock, settings);
+                s_Video = new VideoStream(connection, session.Clock, settings, s_Phone?.IsWireless ?? false);
             }
             if (s_Video is { } video)
                 video.Settings = settings;
+        }
+
+        static void UpdateSound(PhoneSession session)
+        {
+            var wanted = RemoteSettings.Sound;
+            if (s_Sound is { } old && (!old.IsOpen || wanted == RemoteSound.Computer))
+                CloseSound();
+            if (wanted == RemoteSound.Computer || session == null)
+                return;
+            // The phone opens this socket when it reads that there is sound.
+            if (session.Sound is { IsOpen: true } connection && !(s_Sound?.Owns(connection) ?? false))
+            {
+                CloseSound();
+                s_Sound = new SoundStream(connection, session.Clock);
+            }
+            s_Sound?.Update(wanted == RemoteSound.Phone);
         }
 
         static void OnFrameRendered()

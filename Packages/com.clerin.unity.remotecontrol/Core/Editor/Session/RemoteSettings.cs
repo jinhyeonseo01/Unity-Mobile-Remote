@@ -2,6 +2,9 @@ using UnityEditor;
 
 namespace Clerin.UnityRemote
 {
+    /// <summary>Where the game is heard while it plays on the phone.</summary>
+    enum RemoteSound { Phone, PhoneAndComputer, Computer }
+
     enum RemoteView { DeviceSimulator, GameView, DoNotChange }
 
     /// <summary>Per-user preferences; nothing is written into the project.</summary>
@@ -34,11 +37,24 @@ namespace Clerin.UnityRemote
             return device == null ? video : video.LimitTo(device.RefreshRate);
         }
 
+        /// <summary>The phone that the user chose among several, or empty.</summary>
+        public static string Phone
+        {
+            get => EditorPrefs.GetString(k_Prefix + "Phone");
+            set => EditorPrefs.SetString(k_Prefix + "Phone", value);
+        }
+
         /// <summary>Which editor view takes the phone's shape during Play Mode.</summary>
         public static RemoteView View
         {
             get => (RemoteView)EditorPrefs.GetInt(k_Prefix + "View", (int)RemoteView.DeviceSimulator);
             set => EditorPrefs.SetInt(k_Prefix + "View", (int)value);
+        }
+
+        public static RemoteSound Sound
+        {
+            get => (RemoteSound)EditorPrefs.GetInt(k_Prefix + "Sound", (int)RemoteSound.Phone);
+            set => EditorPrefs.SetInt(k_Prefix + "Sound", (int)value);
         }
 
         public static bool Sensors { get => Get("Sensors"); set => Set("Sensors", value); }

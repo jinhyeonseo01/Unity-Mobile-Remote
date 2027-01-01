@@ -17,6 +17,7 @@ object Protocol {
 
     const val ROLE_CONTROL = 0
     const val ROLE_VIDEO = 1
+    const val ROLE_SOUND = 2
 
     // The two handshake messages never change shape, whatever the protocol version.
     const val HELLO = 1
@@ -36,6 +37,9 @@ object Protocol {
     const val VIDEO_SHOWN = 21
     const val VIDEO_NEED_KEY_FRAME = 22
 
+    // Phone to editor, sound socket.
+    const val SOUND_PLAYED = 30
+
     // Editor to phone, control socket.
     const val PING = 40
     const val STATE = 41
@@ -45,6 +49,9 @@ object Protocol {
     // Editor to phone, video socket.
     const val VIDEO_CONFIG = 50
     const val VIDEO_FRAME = 51
+
+    // Editor to phone, sound socket.
+    const val SOUND = 60
 
     /** Bytes of a video frame before its H.264 data. */
     const val VIDEO_FRAME_HEADER = 17

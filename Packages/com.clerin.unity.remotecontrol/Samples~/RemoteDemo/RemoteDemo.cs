@@ -9,7 +9,7 @@ using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 /// <summary>
 /// Everything worth checking on a remote screen: a marker under every finger, drag to turn and pinch to
-/// zoom the cube, a UI button that counts taps, a moving bar that shows dropped frames, and tilt.
+/// zoom the cube, a UI button that counts taps with a sound, a moving bar that shows dropped frames, and tilt.
 /// Contains no reference to the remote package; it is an ordinary game.
 /// </summary>
 public sealed class RemoteDemo : MonoBehaviour
@@ -51,7 +51,13 @@ public sealed class RemoteDemo : MonoBehaviour
 
         var button = Box(m_Canvas.transform, new Color(0.2f, 0.5f, 1f));
         Place(button.rectTransform, new Vector2(0.25f, 0.08f), new Vector2(0.75f, 0.16f));
-        button.gameObject.AddComponent<Button>().onClick.AddListener(() => m_ButtonLabel.text = $"Taps: {++m_Taps}");
+        var speaker = gameObject.AddComponent<AudioSource>();
+        var ping = CreatePing();
+        button.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+        {
+            m_ButtonLabel.text = $"Taps: {++m_Taps}";
+            speaker.PlayOneShot(ping);
+        });
         m_ButtonLabel = Label(button.transform, 44, TextAnchor.MiddleCenter);
         m_ButtonLabel.text = "Tap me";
         Place(m_ButtonLabel.rectTransform, Vector2.zero, Vector2.one);
@@ -120,6 +126,17 @@ public sealed class RemoteDemo : MonoBehaviour
         rect.anchorMin = min;
         rect.anchorMax = max;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
+    }
+
+    static AudioClip CreatePing()
+    {
+        const int rate = 48000;
+        var samples = new float[rate / 4];
+        for (var i = 0; i < samples.Length; i++)
+            samples[i] = 0.3f * Mathf.Sin(2 * Mathf.PI * 880 * i / rate) * Mathf.Exp(-20f * i / rate);
+        var clip = AudioClip.Create("Ping", samples.Length, 1, rate, false);
+        clip.SetData(samples, 0);
+        return clip;
     }
 
     static Sprite CreateCircle()

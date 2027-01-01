@@ -5,8 +5,10 @@
 - **내는 방법**: 재현 프로젝트를 연 에디터에서 Help > Report a Bug를 열고 영어 부분을 붙여 넣는다. Unity 계정이 필요하다.
 - **재현 프로젝트**: 새 빈 프로젝트의 `Assets/Editor/`에 `CoverTest.cs`를 넣은 것이다. 프로젝트를 열면 스스로 Play하고, 끝나면 에디터를 닫는다.
 - **주의**: 메모리가 초당 약 2GB씩 는다. 직접 재현할 때는 `run.ps1`로 실행한다. PC의 여유 메모리가 3.5GB 아래로 내려가면 시험을 멈추고, 1.8GB 아래면 시험용 에디터를 종료한다.
-- **우리 쪽 대응**: `CoveredGameLimit.cs`가 연결 중에 게임을 약 60fps로 늦춘다. 임시 코드이고 배포할 때 지운다. 지우기 전에 그때의 Unity에서 이 시험을 다시 돌려 본다.
-- **공개된 이슈**: 2027-01-01에 이슈 트래커, 포럼, 6000.7과 Unity 7 베타 1, 2의 릴리스 노트에서 조건이 같은 것을 찾지 못했다.
+- **우리 쪽 대응**: `CoveredGameLimit.cs`가 연결 중에 게임을 약 60fps로 늦춘다. 임시 코드이고 Unity가 고치면 지운다. 지우기 전에 그때의 Unity에서 이 시험을 다시 돌려 본다.
+- **공개된 이슈**: 2027-01-01에 이슈 트래커, 포럼, 6000.7과 Unity 7 베타 1, 2의 릴리스 노트에서 조건이 같은 것을 찾지 못했다. 비슷한 것은 있다.
+  - [UUM-90988](https://issuetracker.unity.com/issues/6527/memory-leak-when-dispatching-compute-shaders-and-no-camera-is-rendering): Play 중 다른 탭을 최대화해 카메라가 그리지 않을 때, 컴퓨트 셰이더를 쓰면 에디터가 죽을 때까지 메모리가 는다(D3D12와 Vulkan). *Won't Fix*로 닫혔다. 우리 경우는 컴퓨트 셰이더가 없는 빈 프로젝트에서도 일어난다.
+  - [UUM-86354](https://issuetracker.unity3d.com/issues/allocated-graphics-memory-does-not-get-released-when-the-editor-is-out-of-focus-while-using-d3d12-graphics-api): D3D12 에디터가 포커스를 잃으면 해제한 텍스처의 메모리가 쌓인다. 6.0~6.2에서 고쳐졌다.
 
 ```powershell
 .\run.ps1 -unity "<Unity.exe 경로>" -proj "<재현 프로젝트 경로>" -api d3d12

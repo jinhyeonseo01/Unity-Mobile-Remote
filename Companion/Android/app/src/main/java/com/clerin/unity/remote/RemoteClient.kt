@@ -6,11 +6,12 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import java.io.IOException
+import java.nio.ByteBuffer
 import kotlin.random.Random
 
 /**
- * Keeps trying to reach the editor through the USB tunnel while started. One socket carries input and
- * state, the other only video, so a large picture never delays a touch.
+ * Keeps trying to reach the editor through the USB tunnel while started. One socket carries input and state.
+ * Video and sound have their own, so a large picture delays neither a touch nor the sound.
  */
 class RemoteClient(private val listener: Listener) {
     /** Called on background threads. */
@@ -25,6 +26,9 @@ class RemoteClient(private val listener: Listener) {
         fun sensors(mask: Int)
         fun videoSize(width: Int, height: Int)
         fun videoFrame(frameId: Long, captureUs: Long, keyFrame: Boolean, data: ByteArray, offset: Int, size: Int)
+        /** [data] holds 16 bit stereo samples. */
+        fun sound(mixedUs: Long, sampleRate: Int, data: ByteBuffer)
+        fun soundEnded()
     }
 
     /** The unix socket that adb forwards over USB. */
@@ -68,10 +72,45 @@ class RemoteClient(private val listener: Listener) {
 
     private class Incompatible(val appOutdated: Boolean) : IOException()
 
+    /** A socket beside the control socket, which it does not outlive. Connects again when it breaks. */
+    private inner class Stream(private val owner: Link, name: String, private val role: Int, private val priority: Int, private val read: (Link) -> Unit) : Thread(name) {
+        @Volatile private var link: Link? = null
+        @Volatile private var closed = false
+
+        override fun run() {
+            Process.setThreadPriority(priority)
+            while (!closed && !owner.isClosed) {
+                try {
+                    connect(role).use {
+                        link = it
+                        // Either may have closed before it could see this socket.
+                        if (!closed && !owner.isClosed) read(it)
+                    }
+                } catch (_: IOException) {
+                } catch (_: RuntimeException) { // a malformed message
+                }
+                link = null
+                if (!closed && !owner.isClosed) sleepQuietly(STREAM_RETRY_MS)
+            }
+        }
+
+        fun send(message: Message) {
+            link?.send(message)
+        }
+
+        /** Returns at once; the thread ends by itself. */
+        fun close() {
+            closed = true
+            link?.close()
+            interrupt()
+        }
+    }
+
     private inner class Run : Thread("control") {
         @Volatile var stopped = false
         @Volatile var control: Link? = null
-        @Volatile var video: Link? = null
+        @Volatile var video: Stream? = null
+        @Volatile var sound: Stream? = null
 
         override fun run() {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
@@ -97,8 +136,9 @@ class RemoteClient(private val listener: Listener) {
             lastPingUs = nowUs()
             link.setTimeout(SILENCE_MS)
             listener.introduction().forEach(link::send)
-            val videoThread = Thread({ runVideo(link) }, "video")
-            videoThread.start()
+            val video = Stream(link, "video", Protocol.ROLE_VIDEO, Process.THREAD_PRIORITY_URGENT_DISPLAY, ::readVideo)
+            this.video = video
+            video.start()
             try {
                 val reader = MessageReader(link.input)
                 while (true) {
@@ -109,35 +149,36 @@ class RemoteClient(private val listener: Listener) {
                             lastPingUs = nowUs()
                             stalledMs = if (body.remaining() >= 4) body.getInt() else 0
                         }
-                        Protocol.STATE -> listener.state(EditorMessages.state(body))
+                        Protocol.STATE -> {
+                            val state = EditorMessages.state(body)
+                            if (state.hasSound) startSound(link) else endSound()
+                            listener.state(state)
+                        }
                         Protocol.KEYBOARD -> listener.keyboard(EditorMessages.keyboard(body))
                         Protocol.SENSOR_REQUEST -> listener.sensors(body.getInt())
                     }
                 }
             } finally {
                 link.close()
-                video?.close()
-                joinFully(videoThread)
+                video.close()
+                joinFully(video)
+                this.video = null
+                endSound()
                 listener.sensors(0)
             }
         }
 
-        private fun runVideo(owner: Link) {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
-            while (!stopped && !owner.isClosed) {
-                try {
-                    connect(Protocol.ROLE_VIDEO).use { link ->
-                        video = link
-                        // The owner may have closed before it could see this socket.
-                        if (owner.isClosed) return
-                        readVideo(link)
-                    }
-                } catch (_: IOException) {
-                } catch (_: RuntimeException) {
-                }
-                video = null
-                if (!stopped && !owner.isClosed) sleepQuietly(VIDEO_RETRY_MS)
-            }
+        private fun startSound(owner: Link) {
+            if (sound != null) return
+            sound = Stream(owner, "sound socket", Protocol.ROLE_SOUND, Process.THREAD_PRIORITY_AUDIO, ::readSound).apply { start() }
+        }
+
+        private fun endSound() {
+            val old = sound ?: return
+            old.close()
+            joinFully(old)
+            sound = null
+            listener.soundEnded()
         }
 
         private fun readVideo(link: Link) {
@@ -154,6 +195,14 @@ class RemoteClient(private val listener: Listener) {
                         listener.videoFrame(frameId, captureUs, keyFrame, reader.data, Protocol.VIDEO_FRAME_HEADER, reader.length - Protocol.VIDEO_FRAME_HEADER)
                     }
                 }
+            }
+        }
+
+        private fun readSound(link: Link) {
+            val reader = MessageReader(link.input)
+            while (true) {
+                val body = reader.next()
+                if (reader.type == Protocol.SOUND) listener.sound(body.getLong(), body.getInt(), body)
             }
         }
     }
@@ -181,6 +230,7 @@ class RemoteClient(private val listener: Listener) {
         sender.post {
             current.control?.close()
             current.video?.close()
+            current.sound?.close()
         }
     }
 
@@ -198,6 +248,11 @@ class RemoteClient(private val listener: Listener) {
     fun sendVideo(message: Message) {
         val current = run ?: return
         sender.post { current.video?.send(message) }
+    }
+
+    fun sendSound(message: Message) {
+        val current = run ?: return
+        sender.post { current.sound?.send(message) }
     }
 
     private fun connect(role: Int): Link {
@@ -226,7 +281,7 @@ class RemoteClient(private val listener: Listener) {
         private const val HANDSHAKE_MS = 3000
         private const val SILENCE_MS = 15000
         private const val RETRY_MS = 400L
-        private const val VIDEO_RETRY_MS = 200L
+        private const val STREAM_RETRY_MS = 200L
 
         fun nowUs() = System.nanoTime() / 1000
 

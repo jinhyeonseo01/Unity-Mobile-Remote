@@ -6,7 +6,7 @@
 
 **빌드하지 않고, 에디터에서 바로 실제 휴대폰으로 Unity 게임을 플레이하세요.**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="설명 그림: Unity 에디터의 Device Simulator와 USB로 연결한 Android 휴대폰에서 같은 게임이 실행되고, 손가락으로 상자를 끌고 있다" width="100%">
 
@@ -17,6 +17,7 @@
 에디터에서 Play를 누르면 손에 든 휴대폰에 게임이 나타납니다. 터치하고, 기울이고, 돌리면 휴대폰에서 실행 중인 것처럼 게임이 반응합니다. 스크립트나 값을 고친 뒤 바로 다시 해 볼 수 있습니다.
 
 - **바로 반응합니다.** 화면을 캡처해서 휴대폰에 표시할 때까지 약 20–30 ms이고, 최대 120 fps까지 보냅니다.
+- **소리도 휴대폰에서 납니다.** 게임 소리를 휴대폰에서 듣고, 원하면 PC는 조용하게 둘 수 있습니다.
 - **휴대폰과 같은 화면입니다.** Device Simulator가 연결한 휴대폰의 해상도, 안전 영역, 컷아웃, 방향, 언어를 따릅니다.
 - **게임을 고칠 필요가 없습니다.** 입력은 일반 Input System 장치로 들어옵니다. 씬이나 스크립트에 추가할 것이 없습니다.
 - **흔적을 남기지 않습니다.** 에디터에서만 동작하며, 빌드에 아무것도 넣지 않고 프로젝트 설정도 바꾸지 않습니다.
@@ -37,20 +38,24 @@
 Windows에서 실행하는 Unity 6000.7 이상과 Android Build Support, Input System을 쓰는 프로젝트, Android 8.0 이상의 휴대폰이 필요합니다. 휴대폰 준비, 설정, 문제 해결은 [사용 설명서](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md)에 있습니다.
 
 > [!TIP]
-> Package Manager에서 **Remote Demo** 샘플을 가져오면 준비된 씬에서 터치, 핀치, 버튼, 기울이기를 바로 시험할 수 있습니다.
+> Package Manager에서 **Remote Demo** 샘플을 가져오면 준비된 씬에서 터치, 핀치, 버튼, 기울이기, 소리를 바로 시험할 수 있습니다.
 
 ## 지원하는 기능
 
-| | 게임에 전달되는 것 |
+| | 내용 |
 |---|---|
 | **터치** | 여러 손가락과 압력. `Touchscreen`, `EnhancedTouch`, UI에서 사용 |
 | **센서** | 가속도, 자이로스코프, 중력, 선형 가속도, 자세, 자기장, 조도, 근접 |
 | **키보드** | uGUI, TextMesh Pro, UI Toolkit 입력란에서 휴대폰의 키보드 사용 |
 | **화면** | 해상도, DPI, 안전 영역, 컷아웃, 네 방향 회전. 회전은 휴대폰과 게임 양쪽에서 적용 |
-| **시스템** | 뒤로 가기 버튼, 앱을 벗어날 때 일시정지, 기기 모델, 언어, 네트워크 종류 |
-| **영상** | 1080, 60 fps부터 휴대폰 원래 해상도나 120 fps까지의 프리셋, 또는 직접 정한 값 |
+| **시스템** | 뒤로 가기 버튼(빠르게 세 번 누르면 앱 종료), 앱을 벗어날 때 일시정지, 기기 모델, 언어, 네트워크 종류 |
+| **영상** | 1080, 60 fps부터 휴대폰 원래 해상도, 120 fps까지의 프리셋, 또는 직접 정한 값 |
+| **소리** | 게임 소리를 휴대폰에서 재생. Unity가 소리를 만든 뒤 약 60 ms. PC는 조용하게 둘 수 있음 |
 
-아이폰, macOS와 Linux 에디터, Wi-Fi, 소리, 진동, 옛 `Input.touches`는 아직 지원하지 않습니다. [지원하지 않는 것 전체 보기](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#지원하지-않는-것)
+아이폰, macOS와 Linux 에디터, 진동, FMOD Studio와 Wwise의 소리, 옛 `Input.touches`는 아직 지원하지 않습니다. [지원하지 않는 것 전체 보기](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#지원하지-않는-것)
+
+<!-- Temporary: remove together with CoveredGameLimit.cs when Unity has fixed the bug. -->
+**알려진 Unity 버그:** Direct3D 12에서 플레이 중인 게임이 다른 탭에 가려지면 에디터 메모리가 초당 몇 GB씩 늘어날 수 있습니다. Unity가 고칠 때까지, 휴대폰이 연결된 동안 가려진 게임을 약 60 fps로 늦춥니다. [자세히 보기](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#unity-버그-때문에-넣은-임시-조치)
 
 > [!NOTE]
 > 게임은 PC에서 실행됩니다. 성능, 발열, 메모리 사용량은 실제 빌드로 확인하세요.
@@ -64,9 +69,14 @@ Windows에서 실행하는 Unity 6000.7 이상과 Android Build Support, Input S
 | **Smooth** | 1080 × 2340 | 120 fps | 36 Mbps | 23 ms | 빠른 액션과 스크롤 |
 | **Balanced** (기본값) | 1080 × 2340 | 60 fps | 24 Mbps | 24 ms | 대부분의 게임 |
 | **Sharp** | 1440 × 3120, 휴대폰 원래 해상도 | 60 fps | 43 Mbps | 27 ms | 작은 글씨와 세밀한 표현 |
+| **Ultra** | 1440 × 3120, 휴대폰 원래 해상도 | 120 fps | 65 Mbps | 25 ms | 빠른 움직임과 세밀한 표현 모두 |
 | **Custom** | 720, 1080 또는 휴대폰 원래 해상도 | 30, 60, 120 fps | 4–150 Mbps 또는 자동 | 23–32 ms | 느린 케이블이나 PC, 직접 조절하고 싶을 때 |
 
-*최대 전송량*은 상한이며 늘 그만큼 쓰는 것은 아닙니다. 변화가 적은 화면은 훨씬 적게 씁니다. 같은 프리셋에서 데모 씬은 1–3 Mbps만 썼습니다. *지연*은 프레임을 캡처해서 휴대폰 화면에 표시할 때까지 걸린 시간의 중앙값이며, 상한까지 쓰는 복잡한 씬에서 쟀습니다.
+*최대 전송량*은 상한이며 늘 그만큼 쓰는 것은 아닙니다. 변화가 적은 화면은 훨씬 적게 씁니다. 데모 씬은 어느 프리셋에서도 5 Mbps를 넘지 않았습니다. *지연*은 프레임을 캡처해서 휴대폰 화면에 표시할 때까지 걸린 시간의 중앙값이며, 상한까지 쓰는 복잡한 씬에서 쟀습니다.
+
+소리는 어느 설정에서든 약 1.5 Mbps를 더 씁니다. 같은 순간의 화면보다 약 35 ms 늦게 들리며, 영상을 늦추지 않습니다.
+
+Android의 무선 디버깅을 쓰면 Wi-Fi로도 됩니다. 아직 시험용입니다. 1440 × 3120, 120 fps에서 지연은 약 28 ms지만 짧게 끊길 때가 있습니다. [유선과 비교](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)
 
 비트레이트를 자동으로 두었을 때의 해상도와 프레임 속도별 측정값입니다.
 
@@ -85,13 +95,14 @@ flowchart LR
     T["터치, 센서,<br/>키보드"]:::phone -- "제어 소켓" --> I["Input System<br/>장치"]:::pc
     I --> G["게임"]:::pc --> E["하드웨어 H.264<br/>인코더"]:::pc
     E -- "영상 소켓" --> D["하드웨어 디코더와<br/>화면"]:::phone
+    G --> A["게임<br/>소리"]:::pc -- "소리 소켓" --> S["스피커"]:::phone
     classDef phone fill:#ff7340,stroke:#c9501f,color:#1a0f0a
     classDef pc fill:#2f6fd0,stroke:#1f4f9a,color:#ffffff
 ```
 
 <sub>주황색: 휴대폰. 파란색: Unity 에디터.</sub>
 
-프레임은 압축될 때까지 그래픽 카드 안에 머뭅니다. 영상과 입력은 서로 다른 소켓을 쓰므로 큰 화면이 터치를 늦추지 않습니다. 프레임을 쌓아 두지 않으며, 휴대폰이 따라오지 못하면 에디터가 인코딩하기 전에 프레임을 건너뜁니다. 두 소켓 모두 USB의 `adb`를 거치고, 에디터는 PC 자신의 주소에서만 연결을 받습니다.
+프레임은 압축될 때까지 그래픽 카드 안에 머뭅니다. 입력, 영상, 소리는 서로 다른 소켓을 쓰므로 큰 화면이 터치나 소리를 늦추지 않습니다. 프레임을 쌓아 두지 않으며, 휴대폰이 따라오지 못하면 에디터가 인코딩하기 전에 프레임을 건너뜁니다. 소켓은 모두 USB의 `adb`를 거치고, 에디터는 PC 자신의 주소에서만 연결을 받습니다.
 
 ## 문서
 
@@ -104,7 +115,11 @@ flowchart LR
 
 ## 다음 계획
 
-소리를 먼저, 그다음 Wi-Fi를 지원할 예정입니다. 자세한 내용은 [계획](REDESIGN_PLAN.md)에 있습니다.
+Wi-Fi에서 덜 끊기게 하고, 창에서 바로 연결할 수 있게 할 예정입니다. 자세한 내용은 [계획](REDESIGN_PLAN.md)에 있습니다.
+
+## 라이선스
+
+[Apache License 2.0](LICENSE)입니다. 이 프로젝트나 고친 버전을 재배포할 때는 저작권 표시를 유지하고 [NOTICE](NOTICE) 파일의 내용을 함께 넣어야 합니다. 이 도구로 만든 게임에는 이 프로젝트의 코드가 들어가지 않으므로 표시할 필요가 없습니다.
 
 ---
 

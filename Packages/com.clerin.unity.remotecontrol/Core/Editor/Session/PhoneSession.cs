@@ -15,6 +15,7 @@ namespace Clerin.UnityRemote
         volatile DeviceInfo m_Device;
         volatile PhoneEnvironment m_Environment;
         volatile Connection m_Video;
+        volatile Connection m_Sound;
         long m_LastHeardUs = EditorClock.NowUs();
 
         bool m_Reported;
@@ -28,7 +29,7 @@ namespace Clerin.UnityRemote
             ClientId = clientId;
         }
 
-        /// <summary>The run of the app that the video socket has to belong to as well.</summary>
+        /// <summary>The run of the app that the other sockets have to belong to as well.</summary>
         public ulong ClientId { get; }
 
         public ClockSync Clock { get; } = new ClockSync();
@@ -41,6 +42,9 @@ namespace Clerin.UnityRemote
 
         /// <summary>The newest video socket, or null.</summary>
         public Connection Video => m_Video;
+
+        /// <summary>The newest sound socket, or null.</summary>
+        public Connection Sound => m_Sound;
 
         public long LastHeardUs => Interlocked.Read(ref m_LastHeardUs);
 
@@ -84,9 +88,22 @@ namespace Clerin.UnityRemote
         {
             var old = m_Video;
             m_Video = video;
+            Replaced(old, video);
+        }
+
+        /// <summary>Takes the place of an earlier sound socket.</summary>
+        public void AttachSound(Connection sound)
+        {
+            var old = m_Sound;
+            m_Sound = sound;
+            Replaced(old, sound);
+        }
+
+        void Replaced(Connection old, Connection socket)
+        {
             old?.Dispose();
             if (!m_Control.IsOpen)
-                video.Dispose();
+                socket.Dispose();
         }
 
         /// <summary>Tells the phone what changed since the last call. Main thread only.</summary>
@@ -105,6 +122,7 @@ namespace Clerin.UnityRemote
         {
             m_Control.Dispose();
             m_Video?.Dispose();
+            m_Sound?.Dispose();
         }
     }
 }

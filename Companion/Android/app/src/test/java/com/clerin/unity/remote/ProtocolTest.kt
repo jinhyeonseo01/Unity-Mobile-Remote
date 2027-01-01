@@ -61,14 +61,20 @@ class ProtocolTest {
         payload(AppMessages.sensor(4, 0x0102030405060708, 0.25f, 0.75f, 0.5f, 1f)),
     )
 
+    @Test
+    fun soundPlayedBytesMatchTheEditor() = assertArrayEquals(
+        hex("0807060504030201 1817161514131211 02000000"),
+        payload(AppMessages.soundPlayed(0x0102030405060708, 0x1112131415161718, 2)),
+    )
+
     private fun body(text: String) = ByteBuffer.wrap(hex(text)).order(ByteOrder.LITTLE_ENDIAN)
 
     @Test
     fun stateBytesMatchTheEditor() {
-        val state = EditorMessages.state(body("010502040044656d6f0000"))
+        val state = EditorMessages.state(body("010506040044656d6f0000"))
         assertEquals(PlayState.PLAYING, state.play)
         assertEquals(5, state.orientations)
-        assertTrue(state.viewHidden && !state.insideSafeArea)
+        assertTrue(state.viewHidden && state.hasSound && !state.insideSafeArea)
         assertEquals("Demo", state.project)
         assertEquals("", state.error)
     }

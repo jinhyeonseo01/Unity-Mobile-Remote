@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace Clerin.UnityRemote
 {
-    enum VideoPreset { Smooth, Balanced, Sharp, Custom }
+    /// <summary>In the order of the window. The numbers are stored in the user's preferences.</summary>
+    enum VideoPreset { Smooth = 0, Balanced = 1, Sharp = 2, Ultra = 4, Custom = 3 }
 
     /// <summary>What the user asked the video to look like.</summary>
     readonly struct VideoSettings : IEquatable<VideoSettings>
@@ -34,6 +35,7 @@ namespace Clerin.UnityRemote
             VideoPreset.Smooth => new VideoSettings(1080, 120, 0),
             VideoPreset.Balanced => new VideoSettings(1080, 60, 0),
             VideoPreset.Sharp => new VideoSettings(Original, 60, 0),
+            VideoPreset.Ultra => new VideoSettings(Original, 120, 0),
             _ => custom,
         };
 

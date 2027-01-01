@@ -6,7 +6,7 @@
 
 **ビルドせずに、エディターから直接 Unity のゲームを実機でプレイできます。**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="イメージ図：Unity エディターの Device Simulator と、USB で接続した Android スマートフォンで同じゲームが動き、指でキューブをドラッグしている" width="100%">
 
@@ -17,6 +17,7 @@
 エディターで Play を押すと、手元のスマートフォンにゲームが表示されます。タッチしたり、傾けたり、回したりすると、実機で動いているかのようにゲームが反応します。スクリプトや値を変えて、すぐにもう一度試せます。
 
 - **すぐに反応します。** キャプチャからスマートフォンの画面に表示されるまで約 20–30 ms、最大 120 fps です。
+- **サウンドもスマートフォンから聞こえます。** ゲームの音をスマートフォンで聞けます。PC は無音にもできます。
 - **実機と同じ見た目です。** Device Simulator が、接続したスマートフォンの解像度、セーフエリア、カットアウト、向き、言語に合わせます。
 - **ゲームはそのままで使えます。** 入力は通常の Input System デバイスとして届きます。シーンやスクリプトに追加するものはありません。
 - **何も残しません。** エディターでのみ動作し、ビルドには何も追加せず、プロジェクト設定も変更しません。
@@ -37,20 +38,24 @@
 Windows で動作する Unity 6000.7 以降と Android Build Support、Input System を使うプロジェクト、Android 8.0 以降のスマートフォンが必要です。スマートフォンの準備、設定、トラブルシューティングは[ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md)をご覧ください。
 
 > [!TIP]
-> Package Manager から **Remote Demo** サンプルをインポートすると、用意されたシーンでタッチ、ピンチ、ボタン、傾きをすぐに試せます。
+> Package Manager から **Remote Demo** サンプルをインポートすると、用意されたシーンでタッチ、ピンチ、ボタン、傾き、サウンドをすぐに試せます。
 
 ## 対応機能
 
-| | ゲームに届くもの |
+| | 内容 |
 |---|---|
 | **タッチ** | 複数の指と圧力。`Touchscreen`、`EnhancedTouch`、UI で利用可能 |
 | **センサー** | 加速度、ジャイロスコープ、重力、線形加速度、姿勢、磁場、照度、近接 |
 | **キーボード** | uGUI、TextMesh Pro、UI Toolkit の入力欄でスマートフォンのキーボードを使用 |
 | **画面** | 解像度、DPI、セーフエリア、カットアウト、4 方向の回転。回転はスマートフォンとゲームのどちらからでも反映 |
-| **システム** | 戻るボタン、アプリを離れたときの一時停止、機種、言語、ネットワークの種類 |
-| **映像** | 1080・60 fps から、実機の解像度や 120 fps までのプリセット、または自分で決めた値 |
+| **システム** | 戻るボタン（すばやく 3 回押すとアプリを終了）、アプリを離れたときの一時停止、機種、言語、ネットワークの種類 |
+| **映像** | 1080・60 fps から、実機の解像度・120 fps までのプリセット、または自分で決めた値 |
+| **サウンド** | ゲームの音をスマートフォンで再生。Unity が音を生成してから約 60 ms。PC は無音にできます |
 
-iPhone、macOS と Linux のエディター、Wi-Fi、サウンド、振動、旧 `Input.touches` にはまだ対応していません。[非対応の一覧](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#非対応)もご覧ください。
+iPhone、macOS と Linux のエディター、振動、FMOD Studio と Wwise の音、旧 `Input.touches` にはまだ対応していません。[非対応の一覧](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#非対応)もご覧ください。
+
+<!-- Temporary: remove together with CoveredGameLimit.cs when Unity has fixed the bug. -->
+**既知の Unity のバグ：** Direct3D 12 では、プレイ中のゲームが別のタブに隠れると、エディターのメモリが毎秒数 GB ずつ増えることがあります。Unity が修正するまで、スマートフォンの接続中は、隠れたゲームを約 60 fps に抑えます。[詳細はこちら](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#unity-のバグに対する一時的な回避策)。
 
 > [!NOTE]
 > ゲームは PC 上で動作します。性能、発熱、メモリ使用量は実際のビルドで確認してください。
@@ -64,9 +69,14 @@ iPhone、macOS と Linux のエディター、Wi-Fi、サウンド、振動、�
 | **Smooth** | 1080 × 2340 | 120 fps | 36 Mbps | 23 ms | 速いアクションやスクロール |
 | **Balanced**（既定） | 1080 × 2340 | 60 fps | 24 Mbps | 24 ms | ほとんどのゲーム |
 | **Sharp** | 1440 × 3120（実機の解像度） | 60 fps | 43 Mbps | 27 ms | 小さな文字や細かい表現 |
+| **Ultra** | 1440 × 3120（実機の解像度） | 120 fps | 65 Mbps | 25 ms | 速い動きと細かい表現の両方 |
 | **Custom** | 720、1080、または実機の解像度 | 30、60、120 fps | 4–150 Mbps、または自動 | 23–32 ms | 遅いケーブルや PC、自分で調整したい場合 |
 
-*最大通信量*は上限であり、常にこれだけ使うわけではありません。変化の少ない画面ではずっと少なく、同じプリセットでもデモシーンは 1–3 Mbps でした。*遅延*は、フレームをキャプチャしてからスマートフォンの画面に表示されるまでの時間の中央値で、上限まで使う複雑なシーンで測定しました。
+*最大通信量*は上限であり、常にこれだけ使うわけではありません。変化の少ない画面ではずっと少なく、デモシーンはどのプリセットでも 5 Mbps 未満でした。*遅延*は、フレームをキャプチャしてからスマートフォンの画面に表示されるまでの時間の中央値で、上限まで使う複雑なシーンで測定しました。
+
+サウンドは、どの設定でも約 1.5 Mbps を追加で使います。同じ瞬間の映像より約 35 ms 遅れて聞こえ、映像を遅らせることはありません。
+
+Android のワイヤレスデバッグを使えば、Wi-Fi でも動作します（試験的）。1440 × 3120、120 fps での遅延は約 28 ms ですが、短いカクつきがあります。[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)をご覧ください。
 
 ビットレートを自動にしたときの、解像度とフレームレートごとの測定値です。
 
@@ -85,13 +95,14 @@ flowchart LR
     T["タッチ、センサー、<br/>キーボード"]:::phone -- "制御ソケット" --> I["Input System<br/>デバイス"]:::pc
     I --> G["ゲーム"]:::pc --> E["ハードウェア H.264<br/>エンコーダー"]:::pc
     E -- "映像ソケット" --> D["ハードウェアデコーダー<br/>と画面"]:::phone
+    G --> A["ゲームの<br/>サウンド"]:::pc -- "サウンドソケット" --> S["スピーカー"]:::phone
     classDef phone fill:#ff7340,stroke:#c9501f,color:#1a0f0a
     classDef pc fill:#2f6fd0,stroke:#1f4f9a,color:#ffffff
 ```
 
 <sub>オレンジ：スマートフォン。青：Unity エディター。</sub>
 
-フレームは圧縮されるまでグラフィックスカード上にとどまります。映像と入力は別々のソケットを使うため、大きな映像がタッチを遅らせることはありません。フレームを溜めることもなく、スマートフォンが追いつかないときは、エディターがエンコードの前にフレームを飛ばします。どちらのソケットも USB 上の `adb` を経由し、エディターは PC 自身のアドレスでのみ接続を受け付けます。
+フレームは圧縮されるまでグラフィックスカード上にとどまります。入力、映像、サウンドは別々のソケットを使うため、大きな映像がタッチや音を遅らせることはありません。フレームを溜めることもなく、スマートフォンが追いつかないときは、エディターがエンコードの前にフレームを飛ばします。どのソケットも USB 上の `adb` を経由し、エディターは PC 自身のアドレスでのみ接続を受け付けます。
 
 ## ドキュメント
 
@@ -104,7 +115,11 @@ flowchart LR
 
 ## 今後の予定
 
-まずサウンド、その次に Wi-Fi に対応する予定です。詳しくは[計画](REDESIGN_PLAN.md)（韓国語）をご覧ください。
+Wi-Fi でのカクつきを減らし、ウィンドウから接続できるようにする予定です。詳しくは[計画](REDESIGN_PLAN.md)（韓国語）をご覧ください。
+
+## ライセンス
+
+[Apache License 2.0](LICENSE) です。このプロジェクトまたは改変版を再配布する場合は、著作権表示を残し、[NOTICE](NOTICE) ファイルの内容を含めてください。このツールで作ったゲームには本プロジェクトのコードが含まれないため、表示は不要です。
 
 ---
 

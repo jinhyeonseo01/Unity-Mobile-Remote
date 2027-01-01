@@ -8,7 +8,7 @@ using System.Threading;
 namespace Clerin.UnityRemote
 {
     /// <summary>
-    /// Accepts the phone's control and video sockets on the loopback address and checks that both sides
+    /// Accepts the phone's sockets on the loopback address and checks that both sides
     /// speak the same protocol. Everything here runs on background threads.
     /// </summary>
     sealed class RemoteServer : IDisposable
