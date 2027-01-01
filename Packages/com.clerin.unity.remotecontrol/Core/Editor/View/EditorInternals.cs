@@ -27,6 +27,23 @@ namespace Clerin.UnityRemote
         static readonly MethodInfo s_ActiveQualities =
             typeof(QualitySettings).GetMethod("GetActiveQualityLevelsForPlatform", k_Flags, null, new[] { typeof(string) }, null);
 
+        static readonly MethodInfo s_FocusChanged =
+            typeof(Application).GetMethod("InvokeFocusChanged", k_Flags, null, new[] { typeof(bool) }, null);
+
+        /// <summary>Raises Application.focusChanged.</summary>
+        public static void RaiseFocusChanged(bool focused)
+        {
+            try
+            {
+                s_FocusChanged?.Invoke(null, new object[] { focused });
+            }
+            catch (TargetInvocationException e)
+            {
+                // The game's own handler failed.
+                Debug.LogException(e.InnerException);
+            }
+        }
+
         /// <summary>The selected entry of the Game view's resolution menu, or -1 when unknown.</summary>
         public static int SelectedSize
         {

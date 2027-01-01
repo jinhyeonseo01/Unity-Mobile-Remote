@@ -14,13 +14,14 @@ namespace Clerin.UnityRemote
         readonly WireWriter m_Message = new WireWriter();
         volatile DeviceInfo m_Device;
         volatile PhoneEnvironment m_Environment;
+        volatile PhoneLocation m_Location;
         volatile Connection m_Video;
         volatile Connection m_Sound;
         long m_LastHeardUs = EditorClock.NowUs();
 
         bool m_Reported;
         GameState m_ReportedState;
-        uint m_ReportedSensors;
+        byte[] m_ReportedSensors = Array.Empty<byte>();
 
         public PhoneSession(Connection control, ulong clientId, PlayInput input)
         {
@@ -39,6 +40,9 @@ namespace Clerin.UnityRemote
 
         /// <summary>What the phone last said about its settings, or null.</summary>
         public PhoneEnvironment Environment => m_Environment;
+
+        /// <summary>What the phone last said about its location, or null.</summary>
+        public PhoneLocation Location => m_Location;
 
         /// <summary>The newest video socket, or null.</summary>
         public Connection Video => m_Video;
@@ -72,6 +76,9 @@ namespace Clerin.UnityRemote
                         break;
                     case MessageType.Environment:
                         m_Environment = PhoneEnvironment.Read(payload);
+                        break;
+                    case MessageType.Location:
+                        m_Location = PhoneLocation.Read(payload);
                         break;
                     case MessageType.AppState:
                         AppSwitch.PhoneLeft = payload.U8() != 0;
@@ -107,15 +114,18 @@ namespace Clerin.UnityRemote
         }
 
         /// <summary>Tells the phone what changed since the last call. Main thread only.</summary>
-        public void Report(in GameState state, uint sensors)
+        public void Report(in GameState state, SensorRequest sensors)
         {
             if (!m_Reported || !state.Equals(m_ReportedState))
                 Send(m_Message.State(state));
-            if (!m_Reported || sensors != m_ReportedSensors)
-                Send(m_Message.SensorRequest(sensors));
+            var request = m_Message.SensorRequest(sensors);
+            if (!request.AsSpan().SequenceEqual(m_ReportedSensors))
+            {
+                m_ReportedSensors = request.ToArray();
+                Send(request);
+            }
             m_Reported = true;
             m_ReportedState = state;
-            m_ReportedSensors = sensors;
         }
 
         public void Dispose()

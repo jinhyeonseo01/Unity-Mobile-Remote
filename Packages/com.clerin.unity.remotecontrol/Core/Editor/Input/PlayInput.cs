@@ -12,13 +12,14 @@ namespace Clerin.UnityRemote
         readonly object m_Lock = new object();
         readonly PhoneKeyboard m_Keyboard = new PhoneKeyboard();
         readonly List<RemoteTouch> m_Touches = new List<RemoteTouch>();
+        readonly SensorChoices m_Choices = new SensorChoices();
         /// <summary>The connection whose input counts.</summary>
         PhoneSession m_Session;
         /// <summary>Exists only in Play Mode; input that arrives without it is dropped.</summary>
         RemoteInput m_Devices;
 
-        /// <summary>Bit per <see cref="RemoteSensor"/> the game has enabled. Main thread only, like all below.</summary>
-        public uint EnabledSensors => m_Devices?.EnabledSensors ?? 0;
+        /// <summary>The sensors the game has enabled. Main thread only, like all below.</summary>
+        public SensorRequest SensorRequest => m_Devices?.Sensors.Request ?? SensorRequest.None;
 
         /// <summary>Takes input from this connection only, or from none. Call from any thread.</summary>
         public void Follow(PhoneSession session)
@@ -46,7 +47,7 @@ namespace Clerin.UnityRemote
                             m_Devices?.Enqueue(touch);
                         break;
                     case MessageType.Sensor:
-                        m_Devices?.Enqueue(SensorSample.Read(payload));
+                        m_Devices?.Sensors.Enqueue(SensorSample.Read(payload));
                         break;
                     case MessageType.Key:
                         m_Devices?.Enqueue((RemoteKey)payload.U8());
@@ -63,15 +64,25 @@ namespace Clerin.UnityRemote
         {
             if (session != null && !EditorApplication.isPaused)
                 m_Keyboard.Update(session);
+            // The phone says what sensors it has; that arrives right after it connected.
+            var device = session?.Device;
+            if (session != null && device == null)
+                return;
+            var sensors = device != null && RemoteSettings.Sensors ? device.Sensors : 0;
             // Other sensors need other devices.
-            var useless = session == null || m_Devices != null && m_Devices.HasSensors != RemoteSettings.Sensors;
+            var useless = session == null || m_Devices != null && m_Devices.Sensors.Sensors != sensors;
             if (useless && m_Devices is { CanClose: true })
                 CloseDevices();
-            if (m_Devices != null || session == null)
+            if (session == null)
                 return;
-            lock (m_Lock)
-                if (session == m_Session)
-                    m_Devices = new RemoteInput(session.Clock, RemoteSettings.Sensors);
+            if (m_Devices == null)
+                lock (m_Lock)
+                    if (session == m_Session)
+                        m_Devices = new RemoteInput(session.Clock, sensors, m_Choices);
+            if (m_Devices == null)
+                return;
+            m_Devices.Sensors.Location = session.Location;
+            m_Devices.Sensors.UnknownTurns = PlayModeWindow.GetViewType() == PlayModeWindow.PlayModeViewTypes.SimulatorView ? 0 : device.Rotation;
         }
 
         /// <summary>Call when a frame was rendered.</summary>
@@ -82,6 +93,7 @@ namespace Clerin.UnityRemote
         {
             m_Keyboard.Hide(session);
             CloseDevices();
+            m_Choices.Clear();
         }
 
         void CloseDevices()

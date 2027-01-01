@@ -74,7 +74,7 @@ Two editors on the same PC greet each other with the same messages, as only one 
 
 ## Control socket: app → editor
 
-After connecting, the app first sends `DEVICE_INFO` and `ENVIRONMENT`, and sends them again whenever a value changes.
+After connecting, the app first sends `DEVICE_INFO`, `ENVIRONMENT` and `LOCATION`, and sends them again whenever a value changes.
 
 **DEVICE_INFO (10)**, for the way the phone is being held
 
@@ -91,6 +91,7 @@ After connecting, the app first sends `DEVICE_INFO` and `ENVIRONMENT`, and sends
 | str × 2 | GPU (empty at present), decoder name |
 | u8 | Whether the decoder has low latency |
 | f32 | The fps the decoder guarantees at this resolution, 0 if not supported |
+| u32 | A bit for each sensor number the phone has. Apps before 0.9.3 do not send it and have 0 to 7 |
 
 **TOUCH (11)**
 
@@ -116,8 +117,11 @@ After connecting, the app first sends `DEVICE_INFO` and `ENVIRONMENT`, and sends
 | 5 | Magnetic field | x, y, z (µT) |
 | 6 | Light | lx |
 | 7 | Proximity | cm |
-
-`DeviceOrientationSensor` has no number of its own: the package works it out from the accelerometer.
+| 8 | Air pressure | hPa |
+| 9 | Hinge angle | degrees |
+| 10 | Device orientation | the number of Unity's `DeviceOrientation`. Sent when it changes. "Flat" begins where Android's `OrientationEventListener` says so |
+| 11 | Compass | magnetic heading, true heading, accuracy (degrees, negative if unreliable), 0, then three more f32: the magnetic field x, y, z (µT). Headings are those of the top of the screen |
+| 12 | Location | sent as `LOCATION`, not as `SENSOR` |
 
 **Others**
 
@@ -128,6 +132,7 @@ After connecting, the app first sends `DEVICE_INFO` and `ENVIRONMENT`, and sends
 | TEXT (15) | u32 field number, u32 revision number, u8 state (0 typing, 1 done, 2 closed), i32 cursor position, str the whole text |
 | APP_STATE (16) | u8: 1 when the user leaves the app. Connecting again counts as returning. Not sent when Back closes the app, so the game does not pause |
 | ENVIRONMENT (17) | str language tag, u8 network (0 none, 1 mobile data, 2 local network), u8 battery saver, f32 current refresh rate |
+| LOCATION (18) | u8 status (the numbers of Unity's `LocationServiceStatus`), u8 whether location services are on, i64 time in ms since 1970, f32 × 5: latitude, longitude, altitude, horizontal and vertical accuracy (m) |
 
 ## Control socket: editor → app
 
@@ -135,11 +140,11 @@ After connecting, the app first sends `DEVICE_INFO` and `ENVIRONMENT`, and sends
 |---|---|
 | PING (40) | i64 the editor's time, u32 how long the main thread has been standing still (ms) |
 | STATE (41) | u8 play state (0 editing, 1 playing, 2 paused), u8 allowed orientations, u8 flags, str project name, str video error |
-| SENSOR_REQUEST (42) | u32, a bit for each sensor number to turn on |
+| SENSOR_REQUEST (42) | u32, a bit for each sensor number to turn on. f32 × 2: accuracy and least distance for the location (m). Then for each bit that is set, in order, f32 samples per second. Editors before 0.9.3 send only the bits, which means 100 |
 | KEYBOARD (43) | See the table below |
 
 - **Allowed orientations**: 1 portrait, 2 upside down, 4 landscape left, 8 landscape right.
-- **Flags**: 1 do not draw beside the cutouts, 2 the video has stopped because another tab covers the game, 4 connect the sound socket.
+- **Flags**: 1 do not draw beside the cutouts, 2 the video has stopped because another tab covers the game, 4 connect the sound socket, 8 turn the screen even if the user locked the rotation.
 
 **KEYBOARD (43)**: if the keyboard is not to be shown, nothing after the field number is sent.
 

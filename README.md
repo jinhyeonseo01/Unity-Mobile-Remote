@@ -83,7 +83,7 @@ Wi-Fi is experimental: expect short stutters now and then. See [how it compares 
 | | What you get |
 |---|---|
 | **Touch** | Several fingers with pressure, through `Touchscreen`, `EnhancedTouch` and UI |
-| **Sensors** | Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light, proximity and device orientation |
+| **Sensors** | Accelerometer, gyroscope, gravity, linear acceleration, attitude, magnetic field, light, proximity, air pressure, hinge angle, device orientation, compass and location |
 | **Keyboard** | The phone's own keyboard for uGUI, TextMesh Pro and UI Toolkit text fields |
 | **Screen** | Resolution, DPI, safe area, cutouts and all four orientations, in both directions |
 | **System** | Back button (three quick presses close the app), pausing when you leave the app, device model, language and network type |

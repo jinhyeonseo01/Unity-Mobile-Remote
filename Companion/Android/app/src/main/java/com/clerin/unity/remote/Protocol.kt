@@ -31,6 +31,7 @@ object Protocol {
     const val TEXT = 15
     const val APP_STATE = 16
     const val ENVIRONMENT = 17
+    const val LOCATION = 18
 
     // Phone to editor, video socket.
     const val VIDEO_RECEIVED = 20
@@ -57,6 +58,11 @@ object Protocol {
     const val VIDEO_FRAME_HEADER = 17
 
     const val KEY_BACK = 1
+
+    // Sensor numbers; the ones before are the phone's own sensors in the order of SensorSender.
+    const val SENSOR_ORIENTATION = 10
+    const val SENSOR_COMPASS = 11
+    const val SENSOR_LOCATION = 12
 }
 
 /** Builds one message: [u16 type][u32 length][payload], little endian. */

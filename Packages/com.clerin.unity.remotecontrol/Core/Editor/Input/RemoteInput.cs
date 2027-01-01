@@ -4,8 +4,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
-using DeviceOrientation = UnityEngine.InputSystem.DeviceOrientation;
-using Gyroscope = UnityEngine.InputSystem.Gyroscope;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace Clerin.UnityRemote
@@ -17,22 +15,18 @@ namespace Clerin.UnityRemote
     sealed class RemoteInput : IDisposable
     {
         const string k_Usage = "Remote";
-        const int k_SensorCount = (int)RemoteSensor.Proximity + 1;
-        const int k_MaxWaitingSamples = 256;
 
         volatile ClockSync m_Clock;
         readonly TouchQueue m_Touches = new TouchQueue();
-        readonly ConcurrentQueue<SensorSample> m_Sensors = new ConcurrentQueue<SensorSample>();
         readonly List<RemoteTouch> m_Frame = new List<RemoteTouch>();
         readonly Dictionary<byte, (int id, Vector2 start)> m_Active = new Dictionary<byte, (int, Vector2)>();
         readonly ConcurrentQueue<RemoteKey> m_Keys = new ConcurrentQueue<RemoteKey>();
-        readonly InputDevice[] m_SensorDevices = new InputDevice[k_SensorCount];
 
         readonly InputSettings m_UserSettings;
         readonly InputSettings m_SessionSettings;
         readonly bool m_UserRunInBackground;
         readonly Touchscreen m_Touchscreen;
-        readonly DeviceOrientationSensor m_Orientation;
+        readonly Func<long, double> m_EventTime;
         Keyboard m_Keyboard;
         bool m_KeyDown;
         int m_NextTouchId = 1;
@@ -41,10 +35,11 @@ namespace Clerin.UnityRemote
         Vector2 m_ScreenSize;
         double m_LastEventTime;
 
-        public RemoteInput(ClockSync clock, bool sensors)
+        /// <param name="sensors">Bit per <see cref="RemoteSensor"/> to offer.</param>
+        public RemoteInput(ClockSync clock, uint sensors, SensorChoices choices)
         {
             m_Clock = clock;
-            HasSensors = sensors;
+            m_EventTime = EventTime;
             m_ScreenSize = new Vector2(Screen.width, Screen.height);
 
             // While you hold the phone the Game view has no focus, and the Input System would send touches to
@@ -61,18 +56,7 @@ namespace Clerin.UnityRemote
             Application.runInBackground = true;
 
             m_Touchscreen = Add<Touchscreen>();
-            if (sensors)
-            {
-                m_SensorDevices[(int)RemoteSensor.Accelerometer] = Add<Accelerometer>();
-                m_SensorDevices[(int)RemoteSensor.Gyroscope] = Add<Gyroscope>();
-                m_SensorDevices[(int)RemoteSensor.Gravity] = Add<GravitySensor>();
-                m_SensorDevices[(int)RemoteSensor.LinearAcceleration] = Add<LinearAccelerationSensor>();
-                m_SensorDevices[(int)RemoteSensor.Attitude] = Add<AttitudeSensor>();
-                m_SensorDevices[(int)RemoteSensor.MagneticField] = Add<MagneticFieldSensor>();
-                m_SensorDevices[(int)RemoteSensor.Light] = Add<LightSensor>();
-                m_SensorDevices[(int)RemoteSensor.Proximity] = Add<ProximitySensor>();
-                m_Orientation = Add<DeviceOrientationSensor>();
-            }
+            Sensors = new RemoteSensors(sensors, choices);
 
             InputSystem.onEvent += OnEvent;
             InputSystem.onBeforeUpdate += OnBeforeUpdate;
@@ -87,30 +71,15 @@ namespace Clerin.UnityRemote
             return copy;
         }
 
-        static T Add<T>() where T : InputDevice
+        /// <summary>Adds a device under a name that says where it comes from.</summary>
+        public static T Add<T>() where T : InputDevice
         {
             var device = InputSystem.AddDevice<T>("Remote" + typeof(T).Name);
             InputSystem.AddDeviceUsage(device, k_Usage);
             return device;
         }
 
-        public bool HasSensors { get; }
-
-        /// <summary>Bit per <see cref="RemoteSensor"/> the game needs.</summary>
-        public uint EnabledSensors
-        {
-            get
-            {
-                uint mask = 0;
-                for (var i = 0; i < m_SensorDevices.Length; i++)
-                    if (m_SensorDevices[i] is { added: true, enabled: true })
-                        mask |= 1u << i;
-                // The phone has no such sensor; the orientation is worked out from the acceleration.
-                if (m_Orientation is { added: true, enabled: true })
-                    mask |= 1u << (int)RemoteSensor.Accelerometer;
-                return mask;
-            }
-        }
+        public RemoteSensors Sensors { get; }
 
         /// <summary>Call from any thread when the connection ended (null) or a new one took its place.</summary>
         public void ConnectionChanged(ClockSync clock)
@@ -128,12 +97,6 @@ namespace Clerin.UnityRemote
         public void Enqueue(in RemoteTouch touch) => m_Touches.Enqueue(touch);
 
         public void Enqueue(RemoteKey key) => m_Keys.Enqueue(key);
-
-        public void Enqueue(in SensorSample sample)
-        {
-            if ((int)sample.Sensor < m_SensorDevices.Length && m_Sensors.Count < k_MaxWaitingSamples)
-                m_Sensors.Enqueue(sample);
-        }
 
         /// <summary>Call when a frame was rendered; Screen is only reliable inside the player loop.</summary>
         public void FrameRendered() => m_ScreenSize = new Vector2(Screen.width, Screen.height);
@@ -170,8 +133,7 @@ namespace Clerin.UnityRemote
                     Queue(touch);
                 UpdateKeys();
             }
-            while (m_Sensors.TryDequeue(out var sample))
-                Queue(sample);
+            Sensors.Update(m_EventTime);
         }
 
         // Android's back button is the Escape key in Unity. Held for one frame, released in the next.
@@ -230,46 +192,6 @@ namespace Clerin.UnityRemote
             }, EventTime(touch.PhoneTimeUs));
         }
 
-        void Queue(in SensorSample sample)
-        {
-            if (sample.Sensor == RemoteSensor.Accelerometer && m_Orientation is { added: true, enabled: true })
-                QueueOrientation(sample);
-            var device = m_SensorDevices[(int)sample.Sensor];
-            if (device is not { added: true, enabled: true })
-                return;
-            var v = sample.Value;
-            var time = EventTime(sample.PhoneTimeUs);
-            switch (device)
-            {
-                case Accelerometer d: Queue(d, d.acceleration, (Vector3)v, time); break;
-                case Gyroscope d: Queue(d, d.angularVelocity, (Vector3)v, time); break;
-                case GravitySensor d: Queue(d, d.gravity, (Vector3)v, time); break;
-                case LinearAccelerationSensor d: Queue(d, d.acceleration, (Vector3)v, time); break;
-                case AttitudeSensor d: Queue(d, d.attitude, new Quaternion(v.x, v.y, v.z, v.w), time); break;
-                case MagneticFieldSensor d: Queue(d, d.magneticField, (Vector3)v, time); break;
-                case LightSensor d: Queue(d, d.lightLevel, v.x, time); break;
-                case ProximitySensor d: Queue(d, d.distance, v.x, time); break;
-            }
-        }
-
-        void QueueOrientation(in SensorSample sample)
-        {
-            var current = m_Orientation.orientation.ReadValue();
-            var orientation = PhoneOrientation.From(sample.Value, current);
-            if (orientation != current)
-                Queue(m_Orientation, m_Orientation.orientation, orientation, EventTime(sample.PhoneTimeUs));
-        }
-
-        static void Queue<T>(InputDevice device, InputControl<T> control, T value, double time) where T : struct
-        {
-            using (StateEvent.From(device, out var eventPtr))
-            {
-                control.WriteValueIntoEvent(value, eventPtr);
-                eventPtr.time = time;
-                InputSystem.QueueEvent(eventPtr);
-            }
-        }
-
         public void Dispose()
         {
             Application.focusChanged -= OnFocusChanged;
@@ -277,11 +199,7 @@ namespace Clerin.UnityRemote
             InputSystem.onEvent -= OnEvent;
             if (m_Touchscreen.added)
                 InputSystem.RemoveDevice(m_Touchscreen);
-            foreach (var device in m_SensorDevices)
-                if (device is { added: true })
-                    InputSystem.RemoveDevice(device);
-            if (m_Orientation is { added: true })
-                InputSystem.RemoveDevice(m_Orientation);
+            Sensors.Dispose();
             if (m_Keyboard is { added: true })
                 InputSystem.RemoveDevice(m_Keyboard);
             // This also destroys the session's copy. If the game replaced the settings meanwhile, leave them alone.

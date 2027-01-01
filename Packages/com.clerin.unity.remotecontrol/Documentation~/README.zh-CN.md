@@ -61,14 +61,15 @@
 | 手机 | 游戏中 |
 |---|---|
 | 触摸 | Input System 的 `Touchscreen`、`EnhancedTouch` 和 UI，支持多指和压力 |
-| 传感器 | `Accelerometer`、`Gyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`、`DeviceOrientationSensor`。默认全部开启，游戏可以用 `InputSystem.DisableDevice` 关闭。在实际构建中，游戏需要用 `InputSystem.EnableDevice` 开启 |
+| 传感器 | `Accelerometer`、`Gyroscope`、`BiasCorrectedGyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`、`PressureSensor`、`HingeAngle`、`DeviceOrientationSensor`、`CompassSensor`。手机没有的传感器与构建中一样不存在。默认全部开启，游戏可以用 `InputSystem.DisableDevice` 关闭。在实际构建中，游戏需要用 `InputSystem.EnableDevice` 开启。测量频率由 `samplingFrequency` 决定 |
+| 位置 | `LocationSensor`。游戏用 `InputSystem.EnableDevice` 开启后，手机会请求权限。位置只发送到你的编辑器 |
 | 键盘 | 点击 uGUI 的 `InputField`、`TMP_InputField` 或 UI Toolkit 的 `TextField` 时打开 |
 | 返回键 | Escape 键。快速按三次会关闭应用，游戏在编辑器中继续运行 |
-| 离开和返回应用 | 游戏暂停，并调用 `OnApplicationFocus` 和 `OnApplicationPause` |
+| 离开和返回应用 | 游戏暂停，并调用 `OnApplicationFocus`、`OnApplicationPause` 和 `Application.focusChanged` |
 | 屏幕 | `Screen` 的分辨率、`dpi`、`safeArea`、`cutouts` 和 `orientation` |
 | 设备信息 | `UnityEngine.Device.SystemInfo` 中的型号、操作系统和内存；`UnityEngine.Device.Application` 中的语言和网络类型 |
 
-如果游戏用 `Screen.orientation` 固定了方向，手机也会跟随。Play 结束后，编辑器的视图、模拟设备和质量等级会恢复原样。
+如果游戏用 `Screen.orientation` 固定了方向，手机也会跟随。如果手机锁定了屏幕旋转，画面会像在构建中一样不旋转。Play 结束后，编辑器的视图、模拟设备和质量等级会恢复原样。
 
 ## 设置
 
@@ -217,7 +218,9 @@ Unity 修复该错误后，此措施和本节将被删除。[测量结果和复�
 - 同时使用多部手机。连接多部时只会使用其中一部
 - 旧的 `Input.touches` 和 `Input.GetTouch`
 - 代码通过 `TouchScreenKeyboard.Open` 打开的键盘，以及 `TouchScreenKeyboard.area` 和 `visible`
-- 振动、摄像头、麦克风和 GPS
+- 振动、摄像头和麦克风
+- 旧的 `Input.location`、`Input.compass`、`Input.gyro` 和 `Input.acceleration`
+- 把 S Pen 等触控笔作为 `Pen` 读取。它们可以当作触摸使用
 - 不经过 Unity `AudioListener` 的声音：FMOD Studio、Wwise，以及未设置混音器组且启用 *Bypass Listener Effects* 的 `AudioSource`。这些声音由电脑播放
 - 从 `UnityEngine.SystemInfo` 和 `UnityEngine.Application` 读取的设备信息。它们描述的是电脑；`UnityEngine.Device` 中的同名类描述的才是手机
 

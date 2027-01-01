@@ -61,14 +61,15 @@ Unity エディターを 2 つ開いている場合は、先に接続したほ�
 | スマートフォン | ゲーム内 |
 |---|---|
 | タッチ | Input System の `Touchscreen`、`EnhancedTouch`、UI。複数の指と圧力に対応 |
-| センサー | `Accelerometer`、`Gyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`、`DeviceOrientationSensor`。最初から有効で、ゲームは `InputSystem.DisableDevice` で無効にできる。実際のビルドでは `InputSystem.EnableDevice` で有効にする必要がある |
+| センサー | `Accelerometer`、`Gyroscope`、`BiasCorrectedGyroscope`、`GravitySensor`、`LinearAccelerationSensor`、`AttitudeSensor`、`MagneticFieldSensor`、`LightSensor`、`ProximitySensor`、`PressureSensor`、`HingeAngle`、`DeviceOrientationSensor`、`CompassSensor`。スマートフォンにないセンサーは、ビルドと同じく存在しない。最初から有効で、ゲームは `InputSystem.DisableDevice` で無効にできる。実際のビルドでは `InputSystem.EnableDevice` で有効にする必要がある。測定の頻度は `samplingFrequency` で決める |
+| 位置情報 | `LocationSensor`。ゲームが `InputSystem.EnableDevice` で有効にすると、スマートフォンが許可を求める。位置情報は自分のエディターにだけ送られる |
 | キーボード | uGUI の `InputField`、`TMP_InputField`、UI Toolkit の `TextField` をタップすると開く |
 | 戻るボタン | Escape キー。すばやく 3 回押すとアプリが終了し、ゲームはエディターで続きます |
-| アプリを離れる、戻る | ゲームが一時停止し、`OnApplicationFocus` と `OnApplicationPause` が呼ばれる |
+| アプリを離れる、戻る | ゲームが一時停止し、`OnApplicationFocus`、`OnApplicationPause`、`Application.focusChanged` が呼ばれる |
 | 画面 | `Screen` の解像度、`dpi`、`safeArea`、`cutouts`、`orientation` |
 | 端末の情報 | `UnityEngine.Device.SystemInfo` の機種、OS、メモリ。`UnityEngine.Device.Application` の言語とネットワークの種類 |
 
-ゲームが `Screen.orientation` で向きを固定すると、スマートフォンもそれに従います。Play を終えると、エディターのビュー、シミュレートするデバイス、品質レベルは元に戻ります。
+ゲームが `Screen.orientation` で向きを固定すると、スマートフォンもそれに従います。スマートフォンの画面の回転がロックされている場合は、ビルドと同じく画面は回転しません。Play を終えると、エディターのビュー、シミュレートするデバイス、品質レベルは元に戻ります。
 
 ## 設定
 
@@ -217,7 +218,9 @@ Unity がバグを修正したら、この対策とこの項目は削除する�
 - 複数のスマートフォンの同時使用。2 台以上接続した場合は 1 台だけを使用
 - 旧 `Input.touches` と `Input.GetTouch`
 - コードから `TouchScreenKeyboard.Open` で開くキーボード、`TouchScreenKeyboard.area` と `visible`
-- 振動、カメラ、マイク、GPS
+- 振動、カメラ、マイク
+- 旧方式の `Input.location`、`Input.compass`、`Input.gyro`、`Input.acceleration`
+- S ペンなどのペンを `Pen` として読むこと。タッチとしては動作する
 - Unity の `AudioListener` を通らない音：FMOD Studio、Wwise、およびミキサーグループなしで *Bypass Listener Effects* を有効にした `AudioSource`。これらは PC から出ます
 - `UnityEngine.SystemInfo` と `UnityEngine.Application` から読む端末の情報。これらは PC の値です。`UnityEngine.Device` にある同名のクラスがスマートフォンの値を返します
 

@@ -24,7 +24,8 @@ namespace Clerin.UnityRemote.Tests
         const string k_Hello = "434d5254 0100 0100 01 efcdab8967452301 0500 302e322e30";
         const string k_Touch = "0807060504030201 01 03 02 0000803e 0000403f 0000003f 0ad7233c";
         const string k_Sensor = "04 0807060504030201 0000803e 0000403f 0000003f 0000803f";
-        const string k_DeviceInfo = "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043";
+        const string k_DeviceInfo = "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043 ff1d0000";
+        const string k_Compass = "0b 0807060504030201 0000b442 0000be42 00004040 00000000 0000803f 00000040 00004040";
 
         [Test]
         public void HelloBytesMatchTheApp()
@@ -96,10 +97,30 @@ namespace Clerin.UnityRemote.Tests
             Assert.AreEqual("434d525401000100010500302e322e30040044656d6f", Payload(new WireWriter().HelloAck(HelloResult.AppOutdated, "0.2.0", "Demo")));
             Assert.AreEqual("434d52540100010003" + "0000000000000000" + "0000", Payload(new WireWriter().Hello(SocketRole.Editor)));
             Assert.AreEqual("0807060504030201fa000000", Payload(new WireWriter().Ping(0x0102030405060708, 250)));
-            Assert.AreEqual("81000000", Payload(new WireWriter().SensorRequest(0x81)));
             Assert.AreEqual("380400002409000000", Payload(new WireWriter().VideoConfig(new Vector2Int(1080, 2340))));
             var sample = SensorSample.Read(new WireReader(Hex(k_Sensor)));
             Assert.AreEqual((RemoteSensor.Attitude, 0x0102030405060708, new Vector4(0.25f, 0.75f, 0.5f, 1)), (sample.Sensor, sample.PhoneTimeUs, sample.Value));
+        }
+
+        [Test]
+        public void SensorRequestBytesMatchTheApp()
+        {
+            var request = new SensorRequest { LocationAccuracy = 5, LocationDistance = 2 };
+            request.Add(RemoteSensor.Accelerometer, 60);
+            request.Add(RemoteSensor.Accelerometer, 30);
+            request.Add(RemoteSensor.Location, 100);
+            Assert.AreEqual("01100000" + "0000a040" + "00000040" + "00007042" + "0000c842", Payload(new WireWriter().SensorRequest(request)));
+        }
+
+        [Test]
+        public void CompassAndLocationBytesMatchTheApp()
+        {
+            var compass = SensorSample.Read(new WireReader(Hex(k_Compass)));
+            Assert.AreEqual((RemoteSensor.Compass, new Vector4(90, 95, 3, 0), new Vector3(1, 2, 3)), (compass.Sensor, compass.Value, compass.Field));
+            var location = PhoneLocation.Read(new WireReader(Hex("02 01 0807060504030201 00001642 0000fe42 00002041 00004040 0000a040")));
+            Assert.AreEqual((PhoneLocation.Running, true, 0x0102030405060708), (location.Status, location.SwitchedOn, location.TimeMs));
+            Assert.AreEqual((37.5f, 127f, 10f, 3f, 5f),
+                (location.Latitude, location.Longitude, location.Altitude, location.HorizontalAccuracy, location.VerticalAccuracy));
         }
 
         [Test]
@@ -136,6 +157,10 @@ namespace Clerin.UnityRemote.Tests
             Assert.AreEqual(new[] { new RectInt(0, 680, 139, 80) }, info.Cutouts);
             Assert.AreEqual(("Maker", "Phone", "Android OS 17 / API-37", 11264), (info.Manufacturer, info.Model, info.Os, info.MemoryMb));
             Assert.AreEqual(("dec", true, 240f), (info.Decoder, info.LowLatencyDecoder, info.DecoderFps));
+            Assert.IsTrue(info.Has(RemoteSensor.Location) && !info.Has(RemoteSensor.HingeAngle));
+            // An app before 0.9.3 does not send the last field.
+            var bytes = Hex(k_DeviceInfo);
+            Assert.AreEqual(0xFF, DeviceInfo.Read(new WireReader(bytes.AsSpan(0, bytes.Length - 4))).Sensors);
         }
 
         [Test]

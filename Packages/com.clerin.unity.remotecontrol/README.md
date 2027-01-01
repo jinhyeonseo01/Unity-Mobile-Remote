@@ -61,14 +61,15 @@ To try it with a ready-made scene, import **Remote Demo** from this package's **
 | Phone | In the game |
 |---|---|
 | Touch | `Touchscreen`, `EnhancedTouch` and UI through the Input System, with several fingers and pressure |
-| Sensors | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`, `DeviceOrientationSensor`. They are on from the start; the game can turn them off with `InputSystem.DisableDevice`. In a real build it has to turn them on with `InputSystem.EnableDevice` |
+| Sensors | `Accelerometer`, `Gyroscope`, `BiasCorrectedGyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`, `PressureSensor`, `HingeAngle`, `DeviceOrientationSensor`, `CompassSensor`. Sensors the phone does not have are missing, as in a build. They are on from the start; the game can turn them off with `InputSystem.DisableDevice`. In a real build it has to turn them on with `InputSystem.EnableDevice`. `samplingFrequency` sets how often the phone measures |
+| Location | `LocationSensor`, once the game turns it on with `InputSystem.EnableDevice`. The phone then asks for permission. The location goes only to your editor |
 | Keyboard | Opens when you tap a uGUI `InputField`, a `TMP_InputField` or a UI Toolkit `TextField` |
 | Back button | The Escape key. Three quick presses close the app, and the game goes on in the editor |
-| Leaving and returning to the app | The game pauses, and `OnApplicationFocus` and `OnApplicationPause` are called |
+| Leaving and returning to the app | The game pauses, and `OnApplicationFocus`, `OnApplicationPause` and `Application.focusChanged` are called |
 | Screen | Resolution, `dpi`, `safeArea`, `cutouts` and `orientation` of `Screen` |
 | Device details | Model, OS and memory in `UnityEngine.Device.SystemInfo`; language and network type in `UnityEngine.Device.Application` |
 
-If the game fixes its orientation with `Screen.orientation`, the phone follows. When Play ends, the editor's view, simulated device and quality level return to what they were.
+If the game fixes its orientation with `Screen.orientation`, the phone follows. If the phone's rotation is locked, the screen stays as it would in a build. When Play ends, the editor's view, simulated device and quality level return to what they were.
 
 ## Settings
 
@@ -217,7 +218,9 @@ This protection and this section will be removed when Unity has fixed the bug. T
 - Several phones at once. If more than one is connected, only one is used
 - The old `Input.touches` and `Input.GetTouch`
 - Keyboards that code opens with `TouchScreenKeyboard.Open`, and `TouchScreenKeyboard.area` and `visible`
-- Vibration, camera, microphone and GPS
+- Vibration, camera and microphone
+- The old `Input.location`, `Input.compass`, `Input.gyro` and `Input.acceleration`
+- The S Pen and other pens as a `Pen`. They work as touch
 - Sound that does not pass Unity's `AudioListener`: FMOD Studio, Wwise, and an `AudioSource` with *Bypass Listener Effects* and no mixer group. The PC plays it instead
 - Device details read from `UnityEngine.SystemInfo` and `UnityEngine.Application`. Those describe the PC; the classes of the same name in `UnityEngine.Device` describe the phone
 

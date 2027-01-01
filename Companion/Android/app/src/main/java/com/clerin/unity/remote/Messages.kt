@@ -1,5 +1,6 @@
 package com.clerin.unity.remote
 
+import android.location.Location
 import java.nio.ByteBuffer
 
 /** Distances from each edge, or the edges of a rectangle, in pixels. */
@@ -27,6 +28,8 @@ data class DeviceInfo(
     val decoder: String,
     val lowLatency: Boolean,
     val decoderFps: Float,
+    /** A bit for each sensor the phone has. */
+    val sensors: Int,
 )
 
 /** One finger, relative to the video: 0..1 from its top left. The radius is a fraction of its width. */
@@ -49,6 +52,21 @@ class GameState(val play: PlayState, val orientations: Int, private val flags: I
     val viewHidden get() = flags and 2 != 0
     /** The phone should play the game's sound. */
     val hasSound get() = flags and 4 != 0
+    /** The game turns even if the user locked the phone's rotation. */
+    val ignoresRotationLock get() = flags and 8 != 0
+}
+
+/** The sensors the game has enabled, and how it wants them. [accuracy] and [distance] are for the location, in meters. */
+data class SensorRequest(val mask: Int, val accuracy: Float, val distance: Float, private val rates: List<Float>) {
+    fun has(sensor: Int) = mask and (1 shl sensor) != 0
+
+    fun periodUs(sensor: Int) = (1_000_000 / rates[sensor].coerceIn(1f, 1000f)).toInt()
+
+    companion object {
+        /** For an editor that does not say how often. */
+        const val DEFAULT_RATE = 100f
+        val NONE = SensorRequest(0, 10f, 10f, List(32) { DEFAULT_RATE })
+    }
 }
 
 /** A text field of the game that has focus in the editor. */
@@ -74,7 +92,7 @@ object AppMessages {
         info.cutouts.forEach { message.edges(it) }
         val gpu = "" // reserved
         return message.str(info.manufacturer).str(info.model).str(info.os).i32(info.memoryMb).str(gpu)
-            .str(info.decoder).flag(info.lowLatency).f32(info.decoderFps)
+            .str(info.decoder).flag(info.lowLatency).f32(info.decoderFps).i32(info.sensors)
     }
 
     fun environment(locale: String, network: Int, powerSave: Boolean, refreshRate: Float) =
@@ -89,6 +107,18 @@ object AppMessages {
 
     fun sensor(sensor: Int, timeUs: Long, x: Float, y: Float = 0f, z: Float = 0f, w: Float = 0f) =
         Message(Protocol.SENSOR).u8(sensor).i64(timeUs).f32(x).f32(y).f32(z).f32(w)
+
+    /** [field] is the magnetic field around the phone. The accuracy is in degrees like the headings. */
+    fun compass(timeUs: Long, magneticHeading: Float, trueHeading: Float, accuracy: Float, field: FloatArray) =
+        sensor(Protocol.SENSOR_COMPASS, timeUs, magneticHeading, trueHeading, accuracy).f32(field[0]).f32(field[1]).f32(field[2])
+
+    fun location(status: Int, switchedOn: Boolean, location: Location?) = location(
+        status, switchedOn, location?.time ?: 0, location?.latitude?.toFloat() ?: 0f, location?.longitude?.toFloat() ?: 0f,
+        location?.altitude?.toFloat() ?: 0f, location?.accuracy ?: 0f, location?.verticalAccuracyMeters ?: 0f,
+    )
+
+    fun location(status: Int, switchedOn: Boolean, timeMs: Long, latitude: Float, longitude: Float, altitude: Float, accuracy: Float, verticalAccuracy: Float) =
+        Message(Protocol.LOCATION).u8(status).flag(switchedOn).i64(timeMs).f32(latitude).f32(longitude).f32(altitude).f32(accuracy).f32(verticalAccuracy)
 
     fun back() = Message(Protocol.KEY).u8(Protocol.KEY_BACK)
 
@@ -117,6 +147,15 @@ object AppMessages {
 object EditorMessages {
     fun state(body: ByteBuffer) =
         GameState(PlayState.entries.getOrElse(body.u8()) { PlayState.EDITING }, body.u8(), body.u8(), body.str(), body.str())
+
+    fun sensors(body: ByteBuffer): SensorRequest {
+        val mask = body.getInt()
+        // Editors before 0.9.3 end here.
+        if (body.remaining() < 8) return SensorRequest.NONE.copy(mask = mask)
+        return SensorRequest(mask, body.getFloat(), body.getFloat(), List(32) { sensor ->
+            if (mask and (1 shl sensor) != 0 && body.remaining() >= 4) body.getFloat() else SensorRequest.DEFAULT_RATE
+        })
+    }
 
     /** Null when no text field has focus. */
     fun keyboard(body: ByteBuffer): GameField? {

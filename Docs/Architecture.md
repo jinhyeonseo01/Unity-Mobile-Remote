@@ -35,13 +35,14 @@ The folders in `Core/Editor`:
 | | `Heartbeat` | Checks the connection. Runs apart from the main thread |
 | | `GameFrames` | Game speed, being covered, and single steps while paused, for one Play |
 | | `EditorClock`, `ClockSync` | The editor's time and the difference to the phone's clock, taken from the fastest of the last 32 round trips |
-| | `AppSwitch` | Pauses the game and sends `OnApplicationPause` when the user leaves the app |
+| | `AppSwitch` | Pauses the game and sends `OnApplicationPause` and `focusChanged` when the user leaves the app |
 | | `RemoteSettings` | The choices made in the window. Stored on this PC only |
 | | `CoveredGameLimit` | **Temporary code.** See "Known Unity bug" below |
 | `Protocol` | `Wire` | Message types, reading and writing |
 | | `PhoneMessages`, `EditorMessages` | What the phone sends and what the editor sends. The field layout is only here |
 | `Input` | `PlayInput` | The way in for input. Turns the classes below on and off with the connection |
-| | `RemoteInput`, `TouchQueue` | The Input System's virtual touchscreen and sensors; splitting touches over frames |
+| | `RemoteInput`, `TouchQueue` | The Input System's virtual touchscreen and back button; splitting touches over frames |
+| | `RemoteSensors`, `SensorChoices` | The virtual sensors, which answer the game like those of a build; what the game did with them, for the time after a reconnect |
 | | `PhoneKeyboard`, `GameTextField` | Keeps the phone's keyboard and the text in step; finds the focused input field (uGUI, TMP, UI Toolkit) |
 | `Video` | `VideoStream` | Capture and sending |
 | | `VideoPipeline` | One set of encoder, flow control and textures. Recreated as a whole when the size or settings change |
@@ -130,7 +131,8 @@ While the app is not connected, the editor also checks every 3 seconds whether t
 | `PhoneScreen` | Screen size, cutouts, refresh rate, allowed orientations |
 | `PhoneDecoder`, `VideoDecoder`, `FramePacer` | Choosing a decoder, decoding, timing the display |
 | `SoundPlayer`, `SoundBuffer` | Sound output; storing just enough to avoid gaps |
-| `SensorSender`, `PhoneSettings`, `KeyboardBar` | Sensors; environment such as language and network; keyboard |
+| `SensorSender` with `OrientationSender` and `CompassSender`, `LocationSender` | Sensors; location and its permission |
+| `PhoneSettings`, `KeyboardBar` | Environment such as language and network; keyboard |
 | `StatusView` | Guidance and notices while the game is not visible |
 
 ## The way of the video

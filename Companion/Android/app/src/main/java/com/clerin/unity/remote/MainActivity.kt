@@ -28,6 +28,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     private val backPresses = BackPresses()
     private lateinit var settings: PhoneSettings
     private lateinit var sensors: SensorSender
+    private lateinit var location: LocationSender
     private lateinit var sound: SoundPlayer
 
     private lateinit var root: FrameLayout
@@ -48,6 +49,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sensors = SensorSender(this, client::send)
+        location = LocationSender(this, client::send) { sensors.compass.declination = it }
         sound = SoundPlayer(getSystemService(AudioManager::class.java), client::sendSound)
         volumeControlStream = AudioManager.STREAM_MUSIC
         settings = PhoneSettings(this) {
@@ -110,7 +112,8 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
         // The editor pauses the game until the app connects again.
         client.send(AppMessages.appState(left = true))
         client.stop()
-        sensors.request(0)
+        sensors.request(SensorRequest.NONE)
+        location.request(SensorRequest.NONE)
         showWaiting()
     }
 
@@ -123,6 +126,11 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) goFullScreen()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        location.permissionAnswered()
     }
 
     // ---- views ----
@@ -227,10 +235,13 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
 
     // ---- what the phone notices ----
 
-    override fun introduction() = listOfNotNull(device?.let(AppMessages::deviceInfo), settings.message())
+    override fun introduction() = listOfNotNull(device?.let(AppMessages::deviceInfo), settings.message(), location.message())
+
+    private val availableSensors by lazy { sensors.available or if (location.isAvailable) 1 shl Protocol.SENSOR_LOCATION else 0 }
 
     private fun updateScreen() {
-        val now = screen.read(root, game.insideSafeArea)
+        sensors.compass.screenRotation = screen.rotation
+        val now = screen.read(root, game.insideSafeArea, availableSensors)
         val unused = screen.unused
         root.setPadding(unused.left, unused.top, unused.right, unused.bottom)
         if (now == device) return
@@ -270,7 +281,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     }
 
     override fun state(state: GameState) = runOnUiThread {
-        screen.allowOrientations(state.orientations)
+        screen.allowOrientations(state.orientations, state.ignoresRotationLock)
         game = state
         updateScreen()
         val name = getString(R.string.connected, state.project)
@@ -289,7 +300,10 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
 
     override fun keyboard(field: GameField?) = runOnUiThread { if (field == null) keyboard.hide() else keyboard.show(field) }
 
-    override fun sensors(mask: Int) = runOnUiThread { sensors.request(mask) }
+    override fun sensors(request: SensorRequest) = runOnUiThread {
+        sensors.request(request)
+        location.request(request)
+    }
 
     override fun videoSize(width: Int, height: Int) {
         decoder.configure(width, height)

@@ -23,7 +23,7 @@ class RemoteClient(private val listener: Listener) {
         fun state(state: GameState)
         /** Null when no text field has focus. */
         fun keyboard(field: GameField?)
-        fun sensors(mask: Int)
+        fun sensors(request: SensorRequest)
         fun videoSize(width: Int, height: Int)
         fun videoFrame(frameId: Long, captureUs: Long, keyFrame: Boolean, data: ByteArray, offset: Int, size: Int)
         /** [data] holds 16 bit stereo samples. */
@@ -155,7 +155,7 @@ class RemoteClient(private val listener: Listener) {
                             listener.state(state)
                         }
                         Protocol.KEYBOARD -> listener.keyboard(EditorMessages.keyboard(body))
-                        Protocol.SENSOR_REQUEST -> listener.sensors(body.getInt())
+                        Protocol.SENSOR_REQUEST -> listener.sensors(EditorMessages.sensors(body))
                     }
                 }
             } finally {
@@ -164,7 +164,7 @@ class RemoteClient(private val listener: Listener) {
                 joinFully(video)
                 this.video = null
                 endSound()
-                listener.sensors(0)
+                listener.sensors(SensorRequest.NONE)
             }
         }
 

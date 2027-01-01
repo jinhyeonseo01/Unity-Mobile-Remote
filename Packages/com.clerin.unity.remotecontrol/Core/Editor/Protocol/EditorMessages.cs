@@ -82,9 +82,14 @@ namespace Clerin.UnityRemote
             w.Begin(MessageType.State).U8((byte)state.Play).U8((byte)state.Orientations).U8((byte)state.Flags)
                 .Str(state.Project).Str(state.Error).End();
 
-        /// <param name="sensors">Bit per <see cref="RemoteSensor"/>.</param>
-        public static ArraySegment<byte> SensorRequest(this WireWriter w, uint sensors) =>
-            w.Begin(MessageType.SensorRequest).U32(sensors).End();
+        public static ArraySegment<byte> SensorRequest(this WireWriter w, SensorRequest request)
+        {
+            w.Begin(MessageType.SensorRequest).U32(request.Sensors).F32(request.LocationAccuracy).F32(request.LocationDistance);
+            for (var i = 0; i < Clerin.UnityRemote.SensorRequest.SensorCount; i++)
+                if ((request.Sensors & 1u << i) != 0)
+                    w.F32(request.Frequencies[i]);
+            return w.End();
+        }
 
         public static ArraySegment<byte> ShowKeyboard(this WireWriter w, in KeyboardField field) =>
             w.Begin(MessageType.Keyboard).U8(1).U32(field.Id).U32(field.Revision).U8((byte)field.Type)

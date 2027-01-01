@@ -65,7 +65,7 @@ namespace Clerin.UnityRemote
         {
             public string deviceModel, operatingSystem;
             public int deviceType, operatingSystemFamily, systemMemorySize;
-            public bool supportsAccelerometer = true, supportsGyroscope = true, supportsVibration = true, supportsAudio = true;
+            public bool supportsAccelerometer, supportsGyroscope, supportsVibration = true, supportsAudio = true;
         }
 
         // Kept in memory only, so nothing is added to the project.
@@ -213,6 +213,8 @@ namespace Clerin.UnityRemote
                         deviceType = (int)DeviceType.Handheld,
                         operatingSystemFamily = (int)OperatingSystemFamily.Other,
                         systemMemorySize = info.MemoryMb,
+                        supportsAccelerometer = info.Has(RemoteSensor.Accelerometer),
+                        supportsGyroscope = info.Has(RemoteSensor.Gyroscope),
                     },
                 },
                 // Everything else, such as what the GPU supports, stays that of the PC because the PC renders.

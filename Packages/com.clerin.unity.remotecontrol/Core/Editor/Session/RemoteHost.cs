@@ -341,7 +341,7 @@ namespace Clerin.UnityRemote
             s_Heartbeat?.EditorUpdated();
             var session = s_Session;
             var step = s_Frames?.TakeStep() ?? false;
-            session?.Report(CurrentState(), s_Input.EnabledSensors);
+            session?.Report(CurrentState(), s_Input.SensorRequest);
             if (s_Frames == null)
                 return;
             AppSwitch.Update(session != null);
@@ -359,6 +359,8 @@ namespace Clerin.UnityRemote
         {
             var play = s_Frames == null ? RemotePlayState.Editing : EditorApplication.isPaused ? RemotePlayState.Paused : RemotePlayState.Playing;
             var flags = PlayerSettings.Android.renderOutsideSafeArea ? 0 : RemoteStateFlags.InsideSafeArea;
+            if (PlayerSettings.Android.autoRotationBehavior == AndroidAutoRotationBehavior.Sensor)
+                flags |= RemoteStateFlags.IgnoreRotationLock;
             if (ViewHidden)
                 flags |= RemoteStateFlags.ViewHidden;
             if (s_Frames != null && RemoteSettings.Sound != RemoteSound.Computer)

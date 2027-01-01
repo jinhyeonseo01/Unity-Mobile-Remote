@@ -18,6 +18,9 @@ class PhoneScreen(private val activity: Activity) {
         (memory.totalMem / (1024 * 1024)).toInt()
     }
 
+    /** One of Surface.ROTATION_... */
+    val rotation get() = display.rotation
+
     /** How long the display shows one picture, in nanoseconds. Read by the decoder's thread. */
     @Volatile var refreshPeriodNs = 16_666_667L
         private set
@@ -37,7 +40,7 @@ class PhoneScreen(private val activity: Activity) {
     }
 
     /** Describes the screen as it is now. [root] covers all of it. */
-    fun read(root: View, insideSafeArea: Boolean): DeviceInfo {
+    fun read(root: View, insideSafeArea: Boolean, sensors: Int): DeviceInfo {
         val metrics = DisplayMetrics().also(display::getRealMetrics)
         val width = if (root.width > 0) root.width else metrics.widthPixels
         val height = if (root.height > 0) root.height else metrics.heightPixels
@@ -69,22 +72,26 @@ class PhoneScreen(private val activity: Activity) {
             decoder = PhoneDecoder.best?.name ?: "",
             lowLatency = PhoneDecoder.hasLowLatency,
             decoderFps = PhoneDecoder.maxFps(gameWidth, gameHeight),
+            sensors = sensors,
         )
     }
 
     private fun edges(r: Rect) = Edges(r.left, r.top, r.right, r.bottom)
 
-    /** Lets the phone turn the way the game does. Bits: portrait, upside down, landscape left, landscape right. */
-    fun allowOrientations(allowed: Int) {
+    /**
+     * Lets the phone turn the way the game does. Bits: portrait, upside down, landscape left, landscape right.
+     * Like a build, it respects that the user locked the rotation, unless the project says otherwise.
+     */
+    fun allowOrientations(allowed: Int, ignoreLock: Boolean) {
         activity.requestedOrientation = when (allowed) {
             1 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             2 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
             4 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             8 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-            1 or 2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            4 or 8 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            1 or 4 or 8 -> ActivityInfo.SCREEN_ORIENTATION_USER
-            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            1 or 2 -> if (ignoreLock) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+            4 or 8 -> if (ignoreLock) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+            1 or 4 or 8 -> if (ignoreLock) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_USER
+            else -> if (ignoreLock) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         }
     }
 }

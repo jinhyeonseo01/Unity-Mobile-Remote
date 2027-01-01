@@ -61,14 +61,15 @@ Unity 에디터를 두 개 열면 먼저 연결한 쪽이 휴대폰을 계속 �
 | 휴대폰 | 게임에서 |
 |---|---|
 | 터치 | Input System의 `Touchscreen`, `EnhancedTouch`, UI. 여러 손가락과 압력 지원 |
-| 센서 | `Accelerometer`, `Gyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`, `DeviceOrientationSensor`. 처음부터 켜져 있으며, 게임이 `InputSystem.DisableDevice`로 끌 수 있음. 실제 빌드에서는 게임이 `InputSystem.EnableDevice`로 켜야 함 |
+| 센서 | `Accelerometer`, `Gyroscope`, `BiasCorrectedGyroscope`, `GravitySensor`, `LinearAccelerationSensor`, `AttitudeSensor`, `MagneticFieldSensor`, `LightSensor`, `ProximitySensor`, `PressureSensor`, `HingeAngle`, `DeviceOrientationSensor`, `CompassSensor`. 휴대폰에 없는 센서는 빌드에서처럼 없음. 처음부터 켜져 있으며, 게임이 `InputSystem.DisableDevice`로 끌 수 있음. 실제 빌드에서는 게임이 `InputSystem.EnableDevice`로 켜야 함. 측정 주기는 `samplingFrequency`로 정함 |
+| 위치 | `LocationSensor`. 게임이 `InputSystem.EnableDevice`로 켜면 휴대폰이 권한을 물음. 위치는 내 에디터로만 전송됨 |
 | 키보드 | uGUI `InputField`, `TMP_InputField`, UI Toolkit `TextField`를 누르면 열림 |
 | 뒤로 가기 버튼 | Escape 키. 빠르게 세 번 누르면 앱이 꺼지고, 게임은 에디터에서 계속됨 |
-| 앱을 벗어나거나 돌아오기 | 게임이 일시정지되고 `OnApplicationFocus`와 `OnApplicationPause`가 호출됨 |
+| 앱을 벗어나거나 돌아오기 | 게임이 일시정지되고 `OnApplicationFocus`, `OnApplicationPause`, `Application.focusChanged`가 호출됨 |
 | 화면 | `Screen`의 해상도, `dpi`, `safeArea`, `cutouts`, `orientation` |
 | 기기 정보 | `UnityEngine.Device.SystemInfo`의 모델, OS, 메모리. `UnityEngine.Device.Application`의 언어와 네트워크 종류 |
 
-게임이 `Screen.orientation`으로 방향을 고정하면 휴대폰도 따릅니다. Play가 끝나면 에디터의 보기, 시뮬레이션 기기, 품질 단계가 원래대로 돌아갑니다.
+게임이 `Screen.orientation`으로 방향을 고정하면 휴대폰도 따릅니다. 휴대폰의 화면 회전이 잠겨 있으면 빌드에서처럼 화면이 돌아가지 않습니다. Play가 끝나면 에디터의 보기, 시뮬레이션 기기, 품질 단계가 원래대로 돌아갑니다.
 
 ## 설정
 
@@ -217,7 +218,9 @@ Unity가 버그를 고치면 이 조치와 이 항목을 지울 예정입니다.
 - 여러 휴대폰 동시 사용. 둘 이상 연결하면 한 대만 사용
 - 옛 `Input.touches`와 `Input.GetTouch`
 - 코드에서 `TouchScreenKeyboard.Open`으로 직접 여는 키보드, `TouchScreenKeyboard.area`와 `visible`
-- 진동, 카메라, 마이크, GPS
+- 진동, 카메라, 마이크
+- 예전 방식인 `Input.location`, `Input.compass`, `Input.gyro`, `Input.acceleration`
+- S펜 같은 펜을 `Pen`으로 읽기. 터치로는 동작함
 - Unity의 `AudioListener`를 거치지 않는 소리: FMOD Studio, Wwise, 그리고 믹서 그룹 없이 *Bypass Listener Effects*를 켠 `AudioSource`. 이런 소리는 PC에서 남
 - `UnityEngine.SystemInfo`와 `UnityEngine.Application`에서 읽는 기기 정보. 이 값은 PC의 것이며, `UnityEngine.Device`에 있는 같은 이름의 클래스가 휴대폰의 값을 줌
 

@@ -40,6 +40,8 @@ namespace Clerin.UnityRemote
         ViewHidden = 2,
         /// <summary>The phone should open a sound socket.</summary>
         Sound = 4,
+        /// <summary>The project turns the screen even if the user locked the rotation.</summary>
+        IgnoreRotationLock = 8,
     }
 
     enum RemoteKey : byte { Back = 1 }
@@ -106,6 +108,13 @@ namespace Clerin.UnityRemote
         MagneticField = 5,
         Light = 6,
         Proximity = 7,
+        Pressure = 8,
+        HingeAngle = 9,
+        // The app works these out itself.
+        DeviceOrientation = 10,
+        Compass = 11,
+        /// <summary>Arrives as <see cref="PhoneLocation"/>.</summary>
+        Location = 12,
     }
 
     struct HelloMessage
@@ -158,6 +167,13 @@ namespace Clerin.UnityRemote
         public bool LowLatencyDecoder;
         /// <summary>Highest frame rate the decoder promises for the phone's own resolution, or 0 when it does not take that size.</summary>
         public float DecoderFps;
+        /// <summary>Bit per <see cref="RemoteSensor"/> the phone has.</summary>
+        public uint Sensors;
+
+        /// <summary>Apps before 0.9.3 do not say what the phone has.</summary>
+        const uint k_OldSensors = 0xFF;
+
+        public bool Has(RemoteSensor sensor) => (Sensors & 1u << (int)sensor) != 0;
 
         public static DeviceInfo Read(WireReader r)
         {
@@ -187,6 +203,7 @@ namespace Clerin.UnityRemote
             info.Decoder = r.Str();
             info.LowLatencyDecoder = r.U8() != 0;
             info.DecoderFps = r.F32();
+            info.Sensors = r.Remaining >= 4 ? r.U32() : k_OldSensors;
             if (info.Width is < 16 or > 16384 || info.Height is < 16 or > 16384)
                 throw new ProtocolException("Invalid screen size");
             return info;
@@ -270,12 +287,46 @@ namespace Clerin.UnityRemote
         public RemoteSensor Sensor;
         public long PhoneTimeUs;
         public Vector4 Value;
+        /// <summary>The magnetic field, for the compass only.</summary>
+        public Vector3 Field;
 
-        public static SensorSample Read(WireReader r) => new SensorSample
+        public static SensorSample Read(WireReader r)
         {
-            Sensor = (RemoteSensor)r.U8(),
-            PhoneTimeUs = r.I64(),
-            Value = new Vector4(r.F32(), r.F32(), r.F32(), r.F32()),
+            var sample = new SensorSample
+            {
+                Sensor = (RemoteSensor)r.U8(),
+                PhoneTimeUs = r.I64(),
+                Value = new Vector4(r.F32(), r.F32(), r.F32(), r.F32()),
+            };
+            if (r.Remaining >= 12)
+                sample.Field = new Vector3(r.F32(), r.F32(), r.F32());
+            return sample;
+        }
+    }
+
+    /// <summary>Where the phone is, and whether it can tell.</summary>
+    sealed class PhoneLocation
+    {
+        // The numbers of LocationServiceStatus.
+        public const int Stopped = 0, Initializing = 1, Running = 2;
+
+        public int Status;
+        /// <summary>Whether the phone's location services are on.</summary>
+        public bool SwitchedOn;
+        /// <summary>Since 1970.</summary>
+        public long TimeMs;
+        public float Latitude, Longitude, Altitude, HorizontalAccuracy, VerticalAccuracy;
+
+        public static PhoneLocation Read(WireReader r) => new PhoneLocation
+        {
+            Status = r.U8(),
+            SwitchedOn = r.U8() != 0,
+            TimeMs = r.I64(),
+            Latitude = r.F32(),
+            Longitude = r.F32(),
+            Altitude = r.F32(),
+            HorizontalAccuracy = r.F32(),
+            VerticalAccuracy = r.F32(),
         };
     }
 }

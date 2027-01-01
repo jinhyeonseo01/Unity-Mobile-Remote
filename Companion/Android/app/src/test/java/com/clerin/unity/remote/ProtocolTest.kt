@@ -44,12 +44,12 @@ class ProtocolTest {
             width = 3120, height = 1440, dpi = 500f, refreshRate = 120f, rotation = 1,
             insets = Edges(139, 1, 2, 3), cutouts = listOf(Edges(0, 680, 139, 760)),
             manufacturer = "Maker", model = "Phone", os = "Android OS 17 / API-37", memoryMb = 11264,
-            decoder = "dec", lowLatency = true, decoderFps = 240f,
+            decoder = "dec", lowLatency = true, decoderFps = 240f, sensors = 0x1dff,
         )
         assertArrayEquals(
             hex(
                 "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 " +
-                    "0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043"
+                    "0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043 ff1d0000"
             ),
             payload(AppMessages.deviceInfo(info)),
         )
@@ -60,6 +60,28 @@ class ProtocolTest {
         hex("04 0807060504030201 0000803e 0000403f 0000003f 0000803f"),
         payload(AppMessages.sensor(4, 0x0102030405060708, 0.25f, 0.75f, 0.5f, 1f)),
     )
+
+    @Test
+    fun compassBytesMatchTheEditor() = assertArrayEquals(
+        hex("0b 0807060504030201 0000b442 0000be42 00004040 00000000 0000803f 00000040 00004040"),
+        payload(AppMessages.compass(0x0102030405060708, 90f, 95f, 3f, floatArrayOf(1f, 2f, 3f))),
+    )
+
+    @Test
+    fun locationBytesMatchTheEditor() = assertArrayEquals(
+        hex("02 01 0807060504030201 00001642 0000fe42 00002041 00004040 0000a040"),
+        payload(AppMessages.location(2, true, 0x0102030405060708, 37.5f, 127f, 10f, 3f, 5f)),
+    )
+
+    @Test
+    fun sensorRequestBytesMatchTheEditor() {
+        val request = EditorMessages.sensors(body("01100000 0000a040 00000040 00007042 0000c842"))
+        assertTrue(request.has(Protocol.SENSOR_LOCATION) && request.has(0) && !request.has(1))
+        assertEquals(5f, request.accuracy)
+        assertEquals(2f, request.distance)
+        assertEquals(16666, request.periodUs(0))
+        assertEquals(10000, EditorMessages.sensors(body("01000000")).periodUs(0)) // from an older editor
+    }
 
     @Test
     fun soundPlayedBytesMatchTheEditor() = assertArrayEquals(
@@ -74,7 +96,7 @@ class ProtocolTest {
         val state = EditorMessages.state(body("010506040044656d6f0000"))
         assertEquals(PlayState.PLAYING, state.play)
         assertEquals(5, state.orientations)
-        assertTrue(state.viewHidden && state.hasSound && !state.insideSafeArea)
+        assertTrue(state.viewHidden && state.hasSound && !state.insideSafeArea && !state.ignoresRotationLock)
         assertEquals("Demo", state.project)
         assertEquals("", state.error)
     }

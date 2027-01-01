@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Clerin.UnityRemote
 {
     /// <summary>
-    /// Leaving the app on the phone pauses the game the way Android does: scripts get OnApplicationFocus and
-    /// OnApplicationPause, and the game stands still until you return. The editor's own pause sends neither.
+    /// Leaving the app on the phone pauses the game the way Android does: scripts get OnApplicationFocus,
+    /// OnApplicationPause and Application.focusChanged, and the game stands still until you return. The editor's own pause sends neither.
     /// </summary>
     [NoAutoStaticsCleanup]
     static class AppSwitch
@@ -37,6 +37,7 @@ namespace Clerin.UnityRemote
             if (s_Away || !RemoteSettings.PauseWithApp)
                 return;
             s_Away = true;
+            EditorInternals.RaiseFocusChanged(false);
             Broadcast("OnApplicationFocus", false);
             Broadcast("OnApplicationPause", true);
             s_Paused = !EditorApplication.isPaused;
@@ -51,6 +52,7 @@ namespace Clerin.UnityRemote
             if (s_Paused)
                 EditorApplication.isPaused = false;
             Broadcast("OnApplicationPause", false);
+            EditorInternals.RaiseFocusChanged(true);
             Broadcast("OnApplicationFocus", true);
         }
 

@@ -47,6 +47,7 @@ namespace Clerin.UnityRemote
         Text = 15,
         AppState = 16,
         Environment = 17,
+        Location = 18,
 
         // Phone to editor, video socket.
         VideoReceived = 20,
