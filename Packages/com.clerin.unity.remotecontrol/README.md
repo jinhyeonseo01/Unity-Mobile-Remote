@@ -42,7 +42,7 @@ Menu names differ a little between manufacturers.
 2. Press **Install app**. The app is installed and opens on the phone.
 3. Press **Play**. The game appears on the phone.
 
-The app (about 0.7 MB) is downloaded from this repository's GitHub releases the first time, so the PC needs an internet connection then. When a newer app is available, the window offers **Update app**. The app follows the phone's language: English, Korean, Japanese or Simplified Chinese, and English for all others.
+**Install app** takes the newest app (about 0.7 MB) from this repository's [GitHub releases](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest), so the PC needs an internet connection then. While the window is open and a phone with the app is connected, the editor looks for a newer release at most once an hour and offers **Update app**. The app follows the phone's language: English, Korean, Japanese or Simplified Chinese, and English for all others.
 
 From then on, just open the app on the phone and press Play. If you unplug the cable and plug it in again, the phone reconnects by itself.
 

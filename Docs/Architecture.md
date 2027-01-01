@@ -56,7 +56,7 @@
 | | `PhoneList` | adb 목록의 줄(연결)을 휴대폰으로 바꾸고, 쓸 휴대폰을 고른다 |
 | | `WifiLink` | 사용자가 켠 휴대폰을 네트워크에서 찾아 adb로 연결한다 |
 | | `PhoneLink` | 휴대폰의 응답을 확인하고, 쓰는 휴대폰에만 통로를 열어 둔다 |
-| | `AppFile` | 설치할 앱을 정한다: 직접 빌드한 것이 있으면 그것, 없으면 릴리즈에서 받은 것 |
+| | `AppFile` | 설치할 앱을 정한다: 직접 빌드한 것이 있으면 그것, 없으면 GitHub 최신 릴리즈에서 받은 것 |
 | `UI` | `RemoteWindow`, `RemoteToolbar`, `EnvironmentChecks` | 창, 툴바 버튼, 환경 확인 |
 
 ### 상태의 수명

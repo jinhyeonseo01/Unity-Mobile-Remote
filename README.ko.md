@@ -6,11 +6,11 @@
 
 **빌드하지 않고, 에디터에서 바로 실제 휴대폰으로 Unity 게임을 플레이하세요.**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="설명 그림: Unity 에디터의 Device Simulator와 USB로 연결한 Android 휴대폰에서 같은 게임이 실행되고, 손가락으로 상자를 끌고 있다" width="100%">
 
-[빠른 시작](#빠른-시작) · [지원하는 기능](#지원하는-기능) · [영상 설정](#영상-설정에-따른-전송량과-지연) · [작동 방식](#작동-방식) · [사용 설명서](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md)
+[빠른 시작](#빠른-시작) · [Wi-Fi](#wi-fi로-플레이하기) · [지원하는 기능](#지원하는-기능) · [영상 설정](#영상-설정에-따른-전송량과-지연) · [작동 방식](#작동-방식) · [사용 설명서](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md)
 
 </div>
 
@@ -22,6 +22,11 @@
 - **게임을 고칠 필요가 없습니다.** 입력은 일반 Input System 장치로 들어옵니다. 씬이나 스크립트에 추가할 것이 없습니다.
 - **흔적을 남기지 않습니다.** 에디터에서만 동작하며, 빌드에 아무것도 넣지 않고 프로젝트 설정도 바꾸지 않습니다.
 - **무엇이 문제인지 알려 줍니다.** 작은 창 하나가 다음에 할 일과 게임이 원활하지 않은 원인을 보여 줍니다.
+
+<div align="center">
+<img src="https://github.com/user-attachments/assets/818ca123-6584-4360-86d9-600433e0e71d" alt="애니메이션: 두 손으로 휴대폰을 가로로 들고 데모 씬을 플레이하고, 뒤쪽 모니터의 Unity 에디터에 손가락 표시까지 같은 화면이 나타난다" width="100%">
+<br><sub>휴대폰으로 데모 씬을 플레이하는 모습입니다. 뒤의 에디터가 터치와 기울임을 그대로 따라갑니다.</sub>
+</div>
 
 ## 빠른 시작
 
@@ -39,6 +44,39 @@ Windows에서 실행하는 Unity 6000.7 이상과 Android Build Support, Input S
 
 > [!TIP]
 > Package Manager에서 **Remote Demo** 샘플을 가져오면 준비된 씬에서 터치, 핀치, 버튼, 기울이기, 소리를 바로 시험할 수 있습니다.
+
+## Wi-Fi로 플레이하기
+
+케이블은 처음 연결할 때만 필요합니다. 그다음부터는 Android의 무선 디버깅(무선 `adb`)을 통해 에디터가 네트워크에서 휴대폰을 알아서 찾습니다. Android 11 이상이어야 합니다.
+
+1. 케이블을 꽂은 채 빠른 시작을 끝내고, 휴대폰과 PC를 같은 네트워크에 연결합니다.
+2. 휴대폰에서 **설정 > 개발자 옵션**을 열어 **무선 디버깅**을 켜고, 이 네트워크에서 허용합니다.
+3. **Window > Mobile Remote**에서 **Also use over Wi-Fi**를 켭니다.
+4. 창에 **Wi-Fi is ready. You can unplug the cable.**이 나오면 케이블을 빼고 **Play**를 누릅니다.
+
+언제든 케이블을 꽂으면 다시 케이블을 씁니다. 나중에 휴대폰을 찾지 못하면 **무선 디버깅**이 켜져 있는지 확인하세요. 휴대폰을 다시 켜거나 네트워크를 바꾸면 Android가 끌 수 있습니다.
+
+<details>
+<summary>창에서 연결되지 않나요? adb로 직접 연결하기</summary>
+
+주소와 포트는 휴대폰의 **무선 디버깅** 화면에 나옵니다. `<Unity>`는 사용하는 에디터 버전의 폴더입니다.
+
+```powershell
+cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
+.\adb connect 192.168.1.20:37000
+```
+
+USB로 연결한 적이 없는 PC라서 휴대폰이 거부하면, 같은 화면에서 **페어링 코드로 기기 페어링**을 골라 먼저 페어링하세요. 페어링용 주소는 포트가 다릅니다.
+
+```powershell
+.\adb pair 192.168.1.20:42000
+```
+
+회사나 손님용 네트워크는 기기끼리의 연결을 막는 경우가 많습니다. 그런 곳에서는 케이블을 쓰세요.
+
+</details>
+
+Wi-Fi는 아직 시험용이라 가끔 짧게 끊길 수 있습니다. [유선과 비교](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)한 결과를 참고하세요.
 
 ## 지원하는 기능
 
@@ -76,7 +114,7 @@ Windows에서 실행하는 Unity 6000.7 이상과 Android Build Support, Input S
 
 소리는 어느 설정에서든 약 1.5 Mbps를 더 씁니다. 같은 순간의 화면보다 약 35 ms 늦게 들리며, 영상을 늦추지 않습니다.
 
-창에서 한 번 켜 두면 Wi-Fi로도 됩니다. 아직 시험용입니다. 1440 × 3120, 120 fps에서 지연은 약 28 ms지만 짧게 끊길 때가 있습니다. [유선과 비교](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)
+[Wi-Fi](#wi-fi로-플레이하기)에서는 1440 × 3120, 120 fps의 지연이 약 28 ms지만 짧게 끊길 때가 있습니다. [유선과 비교](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)
 
 비트레이트를 자동으로 두었을 때의 해상도와 프레임 속도별 측정값입니다.
 

@@ -10,7 +10,7 @@ Packages/com.clerin.unity.remotecontrol/
   Core/PlayMode/    프레임 알림용 MonoBehaviour 하나
   Core/Plugins/     빌드한 인코더 DLL
   Core/Tests/       에디터 테스트
-  Companion~/       배포된 앱의 주소(published.json), 직접 빌드한 앱(UnityRemote.apk, git 제외)
+  Companion~/       직접 빌드한 앱(UnityRemote.apk, git 제외)
   Samples~/         샘플
 Companion/Android/  앱 소스
 Native/Encoder/     인코더 소스와 시험 프로그램
@@ -36,7 +36,7 @@ Companion/Android/build.ps1
 Unity는 이 프로젝트의 버전에 맞춰 Unity Hub의 설치 위치에서 찾는다(`Tools/FindUnity.ps1`). 다른 곳에 있으면 `-Editor "<Unity 폴더>/Editor"`를 붙이거나 환경 변수 `UNITY_EDITOR`에 적는다. 단위 테스트까지 돌리고 APK를 `Companion~`에 넣는다. `-SkipTests`로 테스트를 건너뛸 수 있다.
 
 - **`Companion~/UnityRemote.apk`가 있으면 에디터는 항상 이 파일을 설치한다.** 휴대폰의 앱과 다르면 창에 **Update app**이 나오므로, 빌드하고 누르기만 하면 된다. 이 파일은 git에 올라가지 않는다. 배포된 앱으로 시험하려면 파일을 지운다.
-- 파일이 없으면 `Companion~/published.json`에 적힌 앱을 릴리즈에서 받아 프로젝트의 `Library/UnityRemote`에 두고 계속 쓴다. 이 json은 배포할 때 자동으로 만들어지므로 직접 고치지 않는다.
+- 파일이 없으면 GitHub의 **최신 릴리즈**에서 앱을 받아 프로젝트의 `Library/UnityRemote`에 두고 계속 쓴다. 릴리즈의 `app.json`에 앱의 버전, 해시, 통신 규격이 있다. 최신 앱이 지금 패키지와 통신할 수 없을 만큼 새것이면 패키지와 같은 버전의 릴리즈에서 받는다. 휴대폰에 앱이 있고 창이 열려 있으면 새 릴리즈가 있는지 한 시간에 한 번까지만 확인한다.
 - 앱의 버전은 `package.json`의 버전을 그대로 쓴다. 따로 적는 곳은 없다.
 - 서명은 빌드한 PC의 디버그 키를 쓴다. **배포된 앱과 키가 달라서 서로 덮어 설치할 수 없다.** 오갈 때는 휴대폰의 앱을 먼저 지운다. 배포용 키로 빌드하려면 `~/.gradle/gradle.properties`에 `unityRemoteKeystore`(파일 경로)와 `unityRemoteKeystorePassword`를 적는다.
 
@@ -89,14 +89,21 @@ Native/Encoder/build/Release/encoder_test restart d3d12 1080 2340 20
 1. 인코더를 고쳤으면 DLL을 새로 빌드해 커밋한다. GitHub에서는 빌드하지 않는다.
 2. [재현 시험](UnityBug-CoveredGameView/README.md)을 다시 돌린다. 고쳐졌으면 `CoveredGameLimit.cs`와 `RemoteHost.Update`의 호출, README 8개의 안내(`Temporary: remove together with CoveredGameLimit.cs` 주석이 붙은 곳)를 지운다. 고쳐지지 않았으면 그대로 배포한다.
 3. 에디터 테스트와 휴대폰 확인을 하고 기본 브랜치에 올린다.
-4. GitHub의 **Actions > Release > Run workflow**에서 버전(예: `0.3.0`)을 적고 실행한다.
+4. `package.json`의 버전을 올려 커밋하고, 그 커밋에 같은 버전의 태그를 달아 올린다.
+
+   ```powershell
+   git tag v0.3.0; git push origin main v0.3.0
+   ```
+
+   GitHub의 **Actions > Release > Run workflow**에 버전을 적어도 된다. 이때는 버전 커밋과 태그도 자동으로 만든다.
 5. 새 프로젝트에 git 주소로 설치해 패키지 README만 보고 끝까지 따라가 본다.
 
-[release.yml](../.github/workflows/release.yml)이 하는 일: 앱을 테스트하고 빌드해 서명한다 → `package.json`의 버전과 `published.json`을 커밋한다 → 릴리즈를 초안으로 만들어 앱을 올린다 → 커밋과 태그 `v0.3.0`을 함께 올린다 → 릴리즈를 공개한다. `Companion/Android`가 지난 배포와 같으면 앱은 새로 만들지 않고 앞 릴리즈의 앱을 계속 쓴다. 마지막 단계만 실패했으면 GitHub의 Releases에서 초안을 직접 공개한다.
+[release.yml](../.github/workflows/release.yml)이 하는 일: 태그와 `package.json`의 버전이 같은지 본다 → 앱을 테스트하고 빌드해 서명한다 → 릴리즈를 만들어 `UnityRemote.apk`와 `app.json`을 붙인다. 앱은 릴리즈마다 새로 빌드한다. 에디터는 항상 최신 릴리즈를 보므로, 릴리즈가 공개되는 순간 모든 사용자에게 새 앱이 안내된다. GitHub 웹에서 릴리즈를 먼저 만들면 앱이 붙기까지 몇 분 동안 새로 설치할 수 없으니 태그를 올리는 쪽을 쓴다. Secrets 같은 설정 때문에 실패했으면 고친 뒤 Actions에서 **Re-run jobs**를 누르고, 코드를 고쳐야 하면 태그를 지우고 새 커밋에 다시 단다. 버튼으로 실행해 마지막 단계만 실패했으면 Releases에서 초안을 직접 공개한다.
 
 - 저장소가 공개여야 한다. 비공개 저장소의 릴리즈는 에디터가 내려받지 못한다.
-- 기본 브랜치에 보호 규칙을 걸면 배포 작업이 커밋을 올리지 못한다. 규칙에서 GitHub Actions를 예외로 둔다.
-- 통신 규격이 바뀐 코드는 배포할 때 기본 브랜치에 합친다. 태그 없이 설치한 사용자는 기본 브랜치의 코드와 마지막에 배포된 앱을 쓴다.
+- 기본 브랜치에 보호 규칙을 걸면 버튼으로 실행한 배포가 커밋을 올리지 못한다. 태그로 배포하거나, 규칙에서 GitHub Actions를 예외로 둔다.
+- 통신 규격이 바뀐 코드는 배포할 때 기본 브랜치에 합친다. 태그 없이 설치한 사용자는 기본 브랜치의 코드와 최신 릴리즈의 앱을 쓴다.
+- 저장소를 옮기거나 이름을 바꾸면 `AppFile.cs`의 `k_Releases`도 바꾼다.
 
 ### 서명 키 (처음 한 번)
 

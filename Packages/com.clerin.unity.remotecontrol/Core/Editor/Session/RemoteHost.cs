@@ -121,7 +121,7 @@ namespace Clerin.UnityRemote
             if (s_Server != null)
                 return;
             var package = PackageInfo.FindForAssembly(typeof(RemoteHost).Assembly);
-            s_App = new AppFile(Path.Combine(package.resolvedPath, "Companion~"), Path.GetFullPath("Library/UnityRemote"));
+            s_App = new AppFile(Path.Combine(package.resolvedPath, "Companion~"), Path.GetFullPath("Library/UnityRemote"), package.version);
             s_Server = new RemoteServer(SessionState.GetInt(k_PortKey, 0), package.version, PlayerSettings.productName, Serve);
             SessionState.SetInt(k_PortKey, s_Server.Port);
             if (!SessionState.GetBool(k_NoPhoneKey, false))

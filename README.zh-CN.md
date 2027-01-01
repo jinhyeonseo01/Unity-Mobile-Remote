@@ -6,11 +6,11 @@
 
 **无需打包，直接从编辑器在真实手机上试玩你的 Unity 游戏。**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="示意图：同一款游戏同时在 Unity 编辑器的 Device Simulator 和通过 USB 连接的 Android 手机上运行，手指正在拖动方块" width="100%">
 
-[快速开始](#快速开始) · [支持的功能](#支持的功能) · [视频设置](#视频设置对应的带宽与延迟) · [工作原理](#工作原理) · [使用指南](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md)
+[快速开始](#快速开始) · [Wi-Fi](#通过-wi-fi-游玩) · [支持的功能](#支持的功能) · [视频设置](#视频设置对应的带宽与延迟) · [工作原理](#工作原理) · [使用指南](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md)
 
 </div>
 
@@ -22,6 +22,11 @@
 - **无需改动游戏。** 输入以普通的 Input System 设备形式到达，场景和脚本都不需要添加任何内容。
 - **不留痕迹。** 只在编辑器中运行，不会向构建中添加任何内容，也不会修改项目设置。
 - **告诉你哪里有问题。** 一个小窗口会显示下一步操作，并指出影响游戏流畅运行的原因。
+
+<div align="center">
+<img src="https://github.com/user-attachments/assets/818ca123-6584-4360-86d9-600433e0e71d" alt="动画：双手横持手机游玩演示场景，后方显示器上的 Unity 编辑器同步显示相同画面，包括手指标记" width="100%">
+<br><sub>在手机上游玩演示场景。后方的编辑器会同步响应每一次触摸和倾斜。</sub>
+</div>
 
 ## 快速开始
 
@@ -39,6 +44,39 @@
 
 > [!TIP]
 > 从 Package Manager 导入 **Remote Demo** 示例，即可在现成的场景中试用触摸、双指缩放、按钮、倾斜和声音。
+
+## 通过 Wi-Fi 游玩
+
+只有首次连接需要数据线。之后，编辑器会通过 Android 的无线调试（无线 `adb`）自动在网络中找到手机。需要 Android 11 或更高版本。
+
+1. 连接数据线，完成快速开始中的步骤，并让手机和电脑连接到同一网络。
+2. 在手机上打开 **设置 > 开发者选项**，开启 **无线调试**，并允许在此网络上使用。
+3. 在 **Window > Mobile Remote** 中开启 **Also use over Wi-Fi**。
+4. 当窗口显示 **Wi-Fi is ready. You can unplug the cable.** 时，拔掉数据线并按下 **Play**。
+
+随时插上数据线，就会重新使用数据线。如果以后找不到手机，请确认 **无线调试** 仍处于开启状态：手机重启或更换网络时，Android 可能会将其关闭。
+
+<details>
+<summary>窗口无法连接？用 adb 手动连接</summary>
+
+手机的 **无线调试** 页面会显示地址和端口。`<Unity>` 是你所用编辑器版本的文件夹。
+
+```powershell
+cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
+.\adb connect 192.168.1.20:37000
+```
+
+如果电脑从未通过 USB 连接过该手机而被拒绝，请先在同一页面选择 **使用配对码配对设备** 进行配对。配对地址的端口不同。
+
+```powershell
+.\adb pair 192.168.1.20:42000
+```
+
+公司网络和访客网络通常会阻止设备互相连接，此时请使用数据线。
+
+</details>
+
+Wi-Fi 功能仍属试验性，偶尔会有短暂卡顿。参见[与数据线的比较](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md#通过-wi-fi-使用试验性)。
 
 ## 支持的功能
 
@@ -76,7 +114,7 @@
 
 无论采用哪种设置，声音都会额外占用约 1.5 Mbps。声音比对应的画面晚约 35 ms，不会拖慢画面。
 
-在窗口中设置一次后，也可以通过 Wi-Fi 使用（试验性）：在 1440 × 3120、120 fps 下延迟约 28 ms，但会有短暂卡顿。参见[与数据线的比较](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md#通过-wi-fi-使用试验性)。
+[通过 Wi-Fi](#通过-wi-fi-游玩) 以 1440 × 3120、120 fps 运行时，延迟约 28 ms，但会有短暂卡顿。参见[与数据线的比较](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md#通过-wi-fi-使用试验性)。
 
 码率设为自动时，各种分辨率与帧率组合的实测值：
 

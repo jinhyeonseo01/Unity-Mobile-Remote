@@ -6,11 +6,11 @@
 
 **Play your Unity game on a real phone, straight from the editor. No build needed.**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="Illustration: a game plays in the Unity editor's Device Simulator and on an Android phone connected by USB, with a finger dragging the cube" width="100%">
 
-[Quick start](#quick-start) · [What works](#what-works) · [Video settings](#video-settings-bandwidth-and-latency) · [How it works](#how-it-works) · [Full guide](Packages/com.clerin.unity.remotecontrol/README.md)
+[Quick start](#quick-start) · [Wi-Fi](#play-over-wi-fi) · [What works](#what-works) · [Video settings](#video-settings-bandwidth-and-latency) · [How it works](#how-it-works) · [Full guide](Packages/com.clerin.unity.remotecontrol/README.md)
 
 </div>
 
@@ -23,7 +23,10 @@ Press Play in the editor and the game appears on the phone in your hand. Touch i
 - **Leaves nothing behind.** It runs only in the editor, adds nothing to your builds and does not change your project settings.
 - **Tells you what is wrong.** One small window shows the next step and points out what keeps the game from running well.
 
-<img width="1286" height="723" alt="Animation160_2" src="https://github.com/user-attachments/assets/818ca123-6584-4360-86d9-600433e0e71d" />
+<div align="center">
+<img src="https://github.com/user-attachments/assets/818ca123-6584-4360-86d9-600433e0e71d" alt="Animation: two hands play the demo scene on a phone in landscape; the Unity editor on the monitor behind it shows the same picture, finger markers included" width="100%">
+<br><sub>The demo scene, played on a phone. The editor behind it follows every touch and tilt.</sub>
+</div>
 
 ## Quick start
 
@@ -41,6 +44,39 @@ You need Unity 6000.7 or newer on Windows with Android Build Support, a project 
 
 > [!TIP]
 > Import the **Remote Demo** sample from the Package Manager to try touch, pinch, buttons, tilt and sound in a ready-made scene.
+
+## Play over Wi-Fi
+
+You need the cable only for the first connection. After that, the editor finds the phone on your network by itself, through Android's wireless debugging (wireless `adb`). This takes Android 11 or newer.
+
+1. Follow the quick start with the cable connected, and put the phone and the PC on the same network.
+2. On the phone, open **Settings > Developer options**, turn on **Wireless debugging** and allow it on this network.
+3. In **Window > Mobile Remote**, turn on **Also use over Wi-Fi**.
+4. When the window says **Wi-Fi is ready. You can unplug the cable.**, unplug the cable and press **Play**.
+
+Plug the cable in at any time and it is used again. If the phone is not found later, check that **Wireless debugging** is still on: Android may turn it off when the phone restarts or changes the network.
+
+<details>
+<summary>The window cannot connect? Use adb by hand</summary>
+
+The phone shows its address and port under **Wireless debugging**. `<Unity>` is the folder of your editor version.
+
+```powershell
+cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
+.\adb connect 192.168.1.20:37000
+```
+
+If the phone refuses a PC that it has never met over USB, choose **Pair device with pairing code** there and pair first. The address for pairing has a different port.
+
+```powershell
+.\adb pair 192.168.1.20:42000
+```
+
+Company and guest networks often keep devices apart. Use the cable there.
+
+</details>
+
+Wi-Fi is experimental: expect short stutters now and then. See [how it compares with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
 
 ## What works
 
@@ -78,7 +114,7 @@ Pick a preset, or choose **Custom** and set the resolution, frame rate and bitra
 
 Sound adds about 1.5 Mbps to any of these. It is heard about 35 ms after the matching picture and does not slow the picture down.
 
-Over Wi-Fi it works as an experiment, with one setting in the window: about 28 ms at 1440 × 3120 and 120 fps, but with short stutters. See [the comparison with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
+[Over Wi-Fi](#play-over-wi-fi), 1440 × 3120 at 120 fps takes about 28 ms, but with short stutters. See [the comparison with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
 
 Every combination of resolution and frame rate, with automatic bitrate:
 

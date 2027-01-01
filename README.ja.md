@@ -6,11 +6,11 @@
 
 **ビルドせずに、エディターから直接 Unity のゲームを実機でプレイできます。**
 
-![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) ![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-ff7340) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
+![Unity 6000.7+](https://img.shields.io/badge/Unity-6000.7%2B-222c37?logo=unity&logoColor=white) ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34a853?logo=android&logoColor=white) ![Windows editor](https://img.shields.io/badge/Editor-Windows-0078d4) [![Version](https://img.shields.io/github/v/release/jinhyeonseo01/unity-mobile-remote?label=version&color=ff7340)](https://github.com/jinhyeonseo01/unity-mobile-remote/releases/latest) [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5c6bc0)](LICENSE)
 
 <img src="Docs/images/hero.png" alt="イメージ図：Unity エディターの Device Simulator と、USB で接続した Android スマートフォンで同じゲームが動き、指でキューブをドラッグしている" width="100%">
 
-[クイックスタート](#クイックスタート) · [対応機能](#対応機能) · [映像設定](#映像設定ごとの通信量と遅延) · [仕組み](#仕組み) · [ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md)
+[クイックスタート](#クイックスタート) · [Wi-Fi](#wi-fi-でプレイする) · [対応機能](#対応機能) · [映像設定](#映像設定ごとの通信量と遅延) · [仕組み](#仕組み) · [ユーザーガイド](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md)
 
 </div>
 
@@ -22,6 +22,11 @@
 - **ゲームはそのままで使えます。** 入力は通常の Input System デバイスとして届きます。シーンやスクリプトに追加するものはありません。
 - **何も残しません。** エディターでのみ動作し、ビルドには何も追加せず、プロジェクト設定も変更しません。
 - **問題の原因を知らせます。** 小さなウィンドウ 1 つに、次にすることと、ゲームの動作を妨げている原因を表示します。
+
+<div align="center">
+<img src="https://github.com/user-attachments/assets/818ca123-6584-4360-86d9-600433e0e71d" alt="アニメーション：両手でスマートフォンを横向きに持ってデモシーンをプレイし、後ろのモニターの Unity エディターにも指のマーカーを含む同じ画面が表示されている" width="100%">
+<br><sub>スマートフォンでデモシーンをプレイしている様子です。後ろのエディターがタッチや傾きにそのまま追従します。</sub>
+</div>
 
 ## クイックスタート
 
@@ -39,6 +44,39 @@ Windows で動作する Unity 6000.7 以降と Android Build Support、Input Sys
 
 > [!TIP]
 > Package Manager から **Remote Demo** サンプルをインポートすると、用意されたシーンでタッチ、ピンチ、ボタン、傾き、サウンドをすぐに試せます。
+
+## Wi-Fi でプレイする
+
+ケーブルが必要なのは最初の接続だけです。その後は、Android のワイヤレス デバッグ（ワイヤレス `adb`）を通じて、エディターがネットワーク上のスマートフォンを自動で見つけます。Android 11 以降が必要です。
+
+1. ケーブルをつないだままクイックスタートを済ませ、スマートフォンと PC を同じネットワークに接続します。
+2. スマートフォンで **設定 > 開発者向けオプション** を開き、**ワイヤレス デバッグ** をオンにして、このネットワークでの使用を許可します。
+3. **Window > Mobile Remote** で **Also use over Wi-Fi** をオンにします。
+4. ウィンドウに **Wi-Fi is ready. You can unplug the cable.** と表示されたら、ケーブルを抜いて **Play** を押します。
+
+ケーブルをつなげば、いつでもケーブル接続に戻ります。あとでスマートフォンが見つからなくなったら、**ワイヤレス デバッグ** がオンのままか確認してください。再起動やネットワークの変更で、Android がオフにすることがあります。
+
+<details>
+<summary>ウィンドウから接続できない場合：adb で手動接続する</summary>
+
+アドレスとポートは、スマートフォンの **ワイヤレス デバッグ** 画面に表示されます。`<Unity>` は使用しているエディターのバージョンのフォルダーです。
+
+```powershell
+cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
+.\adb connect 192.168.1.20:37000
+```
+
+USB で一度も接続したことのない PC が拒否される場合は、同じ画面で **ペア設定コードによるデバイスのペア設定** を選び、先にペア設定をしてください。ペア設定用のアドレスはポートが異なります。
+
+```powershell
+.\adb pair 192.168.1.20:42000
+```
+
+会社やゲスト用のネットワークでは、機器どうしの接続が遮断されていることがよくあります。その場合はケーブルを使ってください。
+
+</details>
+
+Wi-Fi は試験的な機能で、ときどき短いカクつきが起こります。[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)もご覧ください。
 
 ## 対応機能
 
@@ -76,7 +114,7 @@ iPhone、macOS と Linux のエディター、振動、FMOD Studio と Wwise の
 
 サウンドは、どの設定でも約 1.5 Mbps を追加で使います。同じ瞬間の映像より約 35 ms 遅れて聞こえ、映像を遅らせることはありません。
 
-ウィンドウで一度設定すれば、Wi-Fi でも動作します（試験的）。1440 × 3120、120 fps での遅延は約 28 ms ですが、短いカクつきがあります。[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)をご覧ください。
+[Wi-Fi](#wi-fi-でプレイする) では、1440 × 3120、120 fps での遅延は約 28 ms ですが、短いカクつきがあります。[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)をご覧ください。
 
 ビットレートを自動にしたときの、解像度とフレームレートごとの測定値です。
 
