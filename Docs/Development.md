@@ -93,7 +93,7 @@ Check on a phone what automatic tests cannot tell.
 4. Raise the version in `package.json`, commit, and push a tag with the same version on that commit.
 
    ```powershell
-   git tag v0.9.3; git push origin main v0.9.3
+   git tag v0.9.4; git push origin main v0.9.4
    ```
 
    Or enter the version in **Actions > Release > Run workflow** on GitHub, which also makes the version commit and the tag.

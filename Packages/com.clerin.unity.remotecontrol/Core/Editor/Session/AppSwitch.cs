@@ -6,7 +6,8 @@ namespace Clerin.UnityRemote
 {
     /// <summary>
     /// Leaving the app on the phone pauses the game the way Android does: scripts get OnApplicationFocus,
-    /// OnApplicationPause and Application.focusChanged, and the game stands still until you return. The editor's own pause sends neither.
+    /// OnApplicationPause and Application.focusChanged, and the game stands still until you return or resume it in the
+    /// editor. The editor's own pause sends neither.
     /// </summary>
     [NoAutoStaticsCleanup]
     static class AppSwitch
@@ -23,9 +24,13 @@ namespace Clerin.UnityRemote
         /// <summary>Call regularly while the game plays.</summary>
         public static void Update(bool connected)
         {
+            // Resumed in the editor: the user goes on without the phone, whose app may be gone for good. Without its
+            // focus back, the game's UI would ignore every click.
+            if (s_Away && !EditorApplication.isPaused)
+                PhoneLeft = false;
             if (PhoneLeft)
                 Leave();
-            else if (connected)
+            else if (connected || !EditorApplication.isPaused)
                 Return();
         }
 
