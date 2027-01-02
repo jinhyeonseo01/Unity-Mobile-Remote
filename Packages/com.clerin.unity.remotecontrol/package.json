@@ -1,6 +1,6 @@
 {
   "name": "com.clerin.unity.remotecontrol",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "displayName": "Mobile Remote for Unity",
   "description": "Play your game in the Unity editor from an Android phone over USB: H.264 video and sound to the phone, touch and sensors back.",
   "unity": "6000.7",

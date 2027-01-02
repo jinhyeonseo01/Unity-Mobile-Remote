@@ -24,8 +24,12 @@ namespace Clerin.UnityRemote.Tests
         const string k_Hello = "434d5254 0100 0100 01 efcdab8967452301 0500 302e322e30";
         const string k_Touch = "0807060504030201 01 03 02 0000803e 0000403f 0000003f 0ad7233c";
         const string k_Sensor = "04 0807060504030201 0000803e 0000403f 0000003f 0000803f";
-        const string k_DeviceInfo = "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043 ff1d0000";
+        const string k_DeviceInfo = "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043 ff1d0000 " +
+            "08000000 84120000 1200 41524d3634204650204153494d4420414553 0400 536f4331 0400 43686970 96000000 01 03 00002f44 00002042 00003944 00002042 00003444 0000a042";
         const string k_Compass = "0b 0807060504030201 0000b442 0000be42 00004040 00000000 0000803f 00000040 00004040";
+
+        /// <summary>A phone as the app describes it.</summary>
+        internal static DeviceInfo Device => DeviceInfo.Read(new WireReader(Hex(k_DeviceInfo)));
 
         [Test]
         public void HelloBytesMatchTheApp()
@@ -158,9 +162,20 @@ namespace Clerin.UnityRemote.Tests
             Assert.AreEqual(("Maker", "Phone", "Android OS 17 / API-37", 11264), (info.Manufacturer, info.Model, info.Os, info.MemoryMb));
             Assert.AreEqual(("dec", true, 240f), (info.Decoder, info.LowLatencyDecoder, info.DecoderFps));
             Assert.IsTrue(info.Has(RemoteSensor.Location) && !info.Has(RemoteSensor.HingeAngle));
-            // An app before 0.9.3 does not send the last field.
+            Assert.AreEqual((8, 4740, "ARM64 FP ASIMD AES"), (info.ProcessorCount, info.ProcessorMhz, info.ProcessorType));
+            Assert.AreEqual(("SoC1", "Chip", 150), (info.ProcessorModel, info.ProcessorManufacturer, info.CornerRadius));
+            Assert.AreEqual(new[] { new Vector2(700, 40), new Vector2(740, 40), new Vector2(720, 80) }, info.CutoutShapes[0]);
+        }
+
+        [Test]
+        public void OlderAppsSayLessAboutThePhone()
+        {
             var bytes = Hex(k_DeviceInfo);
-            Assert.AreEqual(0xFF, DeviceInfo.Read(new WireReader(bytes.AsSpan(0, bytes.Length - 4))).Sensors);
+            const int since096 = 4 + 4 + 2 + 18 + 2 + 4 + 2 + 4 + 4 + 2 + 6 * 4;
+            var info = DeviceInfo.Read(new WireReader(bytes.AsSpan(0, bytes.Length - since096)));
+            Assert.AreEqual((0x1DFFu, 0, -1), (info.Sensors, info.ProcessorCount, info.CornerRadius));
+            info = DeviceInfo.Read(new WireReader(bytes.AsSpan(0, bytes.Length - since096 - 4)));
+            Assert.AreEqual((0xFFu, 0, -1), (info.Sensors, info.ProcessorCount, info.CornerRadius));
         }
 
         [Test]

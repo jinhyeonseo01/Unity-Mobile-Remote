@@ -10,6 +10,9 @@ data class Edges(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     }
 }
 
+/** The highest frequency of any core. Model and manufacturer are empty before Android 12. */
+data class Processor(val count: Int, val mhz: Int, val type: String, val model: String, val manufacturer: String)
+
 /** The phone, and its screen the way it is held now. */
 data class DeviceInfo(
     val width: Int,
@@ -30,6 +33,11 @@ data class DeviceInfo(
     val decoderFps: Float,
     /** A bit for each sensor the phone has. */
     val sensors: Int,
+    val processor: Processor,
+    /** Of the display, in pixels. -1 before Android 12, which does not tell. */
+    val cornerRadius: Int,
+    /** Outlines of the cutouts, each as x, y, x, y... Empty before Android 12. Many phones only have a rectangle here too. */
+    val cutoutShapes: List<List<Float>>,
 )
 
 /** One finger, relative to the video: 0..1 from its top left. The radius is a fraction of its width. */
@@ -93,6 +101,14 @@ object AppMessages {
         val gpu = "" // reserved
         return message.str(info.manufacturer).str(info.model).str(info.os).i32(info.memoryMb).str(gpu)
             .str(info.decoder).flag(info.lowLatency).f32(info.decoderFps).i32(info.sensors)
+            .i32(info.processor.count).i32(info.processor.mhz)
+            .str(info.processor.type).str(info.processor.model).str(info.processor.manufacturer).i32(info.cornerRadius)
+            .u8(info.cutoutShapes.size).also { w ->
+                info.cutoutShapes.forEach { shape ->
+                    w.u8(shape.size / 2)
+                    shape.forEach(w::f32)
+                }
+            }
     }
 
     fun environment(locale: String, network: Int, powerSave: Boolean, refreshRate: Float) =

@@ -92,6 +92,10 @@ After connecting, the app first sends `DEVICE_INFO`, `ENVIRONMENT` and `LOCATION
 | u8 | Whether the decoder has low latency |
 | f32 | The fps the decoder guarantees at this resolution, 0 if not supported |
 | u32 | A bit for each sensor number the phone has. Apps before 0.9.3 do not send it and have 0 to 7 |
+| i32 × 2 | Number of processor cores, and the highest frequency of any of them (MHz). Apps before 0.9.6 do not send this field and the ones below |
+| str × 3 | Kind of processor in Unity's words, its model, its manufacturer. The last two are empty before Android 12 |
+| i32 | Radius of the display's corners (pixels), -1 if unknown, as before Android 12 |
+| u8 | Number of cutout outlines, then for each u8 number of points and f32 × 2 per point: x, y in the same pixels as the cutouts. None before Android 12 |
 
 **TOUCH (11)**
 

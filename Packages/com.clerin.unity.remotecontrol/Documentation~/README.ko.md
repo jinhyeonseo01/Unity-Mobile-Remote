@@ -72,7 +72,7 @@ Unity 에디터를 두 개 열면 먼저 연결한 쪽이 휴대폰을 계속 �
 | 뒤로 가기 버튼 | Escape 키. 빠르게 세 번 누르면 앱이 꺼지고, 게임은 에디터에서 계속됨 |
 | 앱을 벗어나거나 돌아오기 | 게임이 일시정지되고 `OnApplicationFocus`, `OnApplicationPause`, `Application.focusChanged`가 호출됨 |
 | 화면 | `Screen`의 해상도, `dpi`, `safeArea`, `cutouts`, `orientation` |
-| 기기 정보 | `UnityEngine.Device.SystemInfo`의 모델, OS, 메모리. `UnityEngine.Device.Application`의 언어와 네트워크 종류 |
+| 기기 정보 | `UnityEngine.Device.SystemInfo`의 모델, OS, 메모리, CPU, GPS 유무. `UnityEngine.Device.Application`의 언어와 네트워크 종류 |
 
 게임이 `Screen.orientation`으로 방향을 고정하면 휴대폰도 따릅니다. 휴대폰의 화면 회전이 잠겨 있으면 빌드에서처럼 화면이 돌아가지 않습니다. Play가 끝나면 에디터의 보기, 시뮬레이션 기기, 품질 단계가 원래대로 돌아갑니다.
 
@@ -82,6 +82,8 @@ Unity 에디터를 두 개 열면 먼저 연결한 쪽이 휴대폰을 계속 �
 |---|---|
 | **Video** | 영상의 해상도, 프레임 속도, 비트레이트: *Smooth*, *Balanced*(기본값), *Sharp*, *Ultra*, *Custom*. [아래 참고](#영상-설정-고르기) |
 | **Show phone in** | *Device Simulator*(기본값), *Game View*(해상도만 따름), *Do Not Change*(바꾸지 않음) |
+| **Camera and corners** | Device Simulator에서 휴대폰의 카메라와 둥근 모서리를 게임 위에 표시할지(기본값: 켜짐). 에디터에서 보이는 모습만 바뀌고 게임은 그대로입니다. 둥근 모서리는 Android 12 이상에서 표시됩니다. 카메라의 정확한 위치 대신 그 주변 영역만 알려 주는 휴대폰에서는 영역의 한가운데에 그립니다 |
+| **Phones in the Device Simulator** | 연결한 적이 있는 휴대폰은 모델마다 하나씩 Device Simulator의 기기 목록에 남습니다(예: *SM-S948N (Mobile Remote)*). 휴대폰이 연결되면 열려 있는 Simulator에서 한 번 자동으로 선택되며, 그 뒤에는 다른 기기로 바꿀 수 있습니다. 목록에서 고르면 휴대폰 없이도 그 해상도, 안전 영역, 카메라, 모서리로 게임을 볼 수 있습니다. 휴대폰을 다시 연결하면 최신 값으로 바뀝니다. 프로젝트에는 아무것도 추가되지 않으며, **Remove**로 목록에서 지울 수 있습니다 |
 | **Play sound on** | 소리가 날 곳: *Phone*(기본값), *Phone And Computer*(양쪽), *Computer*. 휴대폰이 없으면 항상 PC에서 남. [아래 참고](#소리) |
 | **Phone sensors** | 휴대폰의 센서를 쓸지 여부 |
 | **Pause with app** | 앱을 벗어나면 게임을 일시정지할지 여부 |

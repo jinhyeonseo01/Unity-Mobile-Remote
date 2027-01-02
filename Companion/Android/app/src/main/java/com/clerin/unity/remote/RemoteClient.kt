@@ -26,6 +26,8 @@ class RemoteClient(private val listener: Listener) {
         fun sensors(request: SensorRequest)
         fun videoSize(width: Int, height: Int)
         fun videoFrame(frameId: Long, captureUs: Long, keyFrame: Boolean, data: ByteArray, offset: Int, size: Int)
+        /** The game or the connection ended. The next video starts with [videoSize] and a complete picture. */
+        fun videoEnded()
         /** [data] holds 16 bit stereo samples. */
         fun sound(mixedUs: Long, sampleRate: Int, data: ByteBuffer)
         fun soundEnded()
@@ -183,18 +185,22 @@ class RemoteClient(private val listener: Listener) {
 
         private fun readVideo(link: Link) {
             val reader = MessageReader(link.input)
-            while (true) {
-                val body = reader.next()
-                when (reader.type) {
-                    Protocol.VIDEO_CONFIG -> listener.videoSize(body.getInt(), body.getInt())
-                    Protocol.VIDEO_FRAME -> {
-                        val frameId = body.getLong()
-                        link.send(AppMessages.videoReceived(frameId, nowUs()))
-                        val captureUs = body.getLong()
-                        val keyFrame = body.u8() != 0
-                        listener.videoFrame(frameId, captureUs, keyFrame, reader.data, Protocol.VIDEO_FRAME_HEADER, reader.length - Protocol.VIDEO_FRAME_HEADER)
+            try {
+                while (true) {
+                    val body = reader.next()
+                    when (reader.type) {
+                        Protocol.VIDEO_CONFIG -> listener.videoSize(body.getInt(), body.getInt())
+                        Protocol.VIDEO_FRAME -> {
+                            val frameId = body.getLong()
+                            link.send(AppMessages.videoReceived(frameId, nowUs()))
+                            val captureUs = body.getLong()
+                            val keyFrame = body.u8() != 0
+                            listener.videoFrame(frameId, captureUs, keyFrame, reader.data, Protocol.VIDEO_FRAME_HEADER, reader.length - Protocol.VIDEO_FRAME_HEADER)
+                        }
                     }
                 }
+            } finally {
+                listener.videoEnded()
             }
         }
 

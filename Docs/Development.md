@@ -59,7 +59,7 @@ Native/Encoder/build/Release/encoder_test d3d12 1080 2340 60 5 24000000 out.h264
 Native/Encoder/build/Release/encoder_test restart d3d12 1080 2340 20
 ```
 
-The first measures latency and bitrate and saves the video (the file name is optional). The second recreates the encoder again and again to see whether memory grows. Check `d3d11` too.
+The first measures latency and bitrate and saves the video (the file name is optional). The second recreates the encoder again and again and fails when the graphics memory grows. It reads what the Task Manager shows, because DXGI's own numbers leave out leaked memory. Check `d3d11` too.
 
 ## Tests
 
@@ -93,7 +93,7 @@ Check on a phone what automatic tests cannot tell.
 4. Raise the version in `package.json`, commit, and push a tag with the same version on that commit.
 
    ```powershell
-   git tag v0.9.5; git push origin main v0.9.5
+   git tag v0.9.6; git push origin main v0.9.6
    ```
 
    Or enter the version in **Actions > Release > Run workflow** on GitHub, which also makes the version commit and the tag.

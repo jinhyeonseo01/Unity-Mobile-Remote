@@ -39,12 +39,17 @@ EncoderStats H264Encoder::Stats() const {
     return stats_;
 }
 
-bool H264Encoder::Start(const EncoderConfig& config) {
+bool H264Encoder::Start(const EncoderConfig& config, const std::function<bool()>& open) {
     config_ = config;
     HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_LITE);
     if (FAILED(hr)) return Fail("Media Foundation is not available", hr), false;
     mfStarted_ = true;
-    if (!CreateDevice() || !CreateSlots() || !CreateTransform()) {
+    // The source must open the textures before the converter makes its views of them. The other way round, Windows
+    // never gives back their graphics memory while the source device lives: 70 MB for each encoder on a large phone.
+    const bool started = CreateDevice() && CreateSharedTextures() &&
+                         (open() || (Fail("Cannot share textures with the editor", E_FAIL), false)) &&
+                         CreateConverter() && CreateTransform();
+    if (!started) {
         Stop();
         return false;
     }
@@ -80,7 +85,28 @@ bool H264Encoder::CreateDevice() {
     return true;
 }
 
-bool H264Encoder::CreateSlots() {
+bool H264Encoder::CreateSharedTextures() {
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = config_.width;
+    desc.Height = config_.height;
+    desc.MipLevels = desc.ArraySize = 1;
+    desc.SampleDesc.Count = 1;
+    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED | D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
+    for (Slot& slot : slots_) {
+        HRESULT hr = device_->CreateTexture2D(&desc, nullptr, &slot.bgra);
+        if (FAILED(hr)) return Fail("Shared frame texture", hr), false;
+        ComPtr<IDXGIResource1> resource;
+        if (FAILED(hr = slot.bgra.As(&resource)) ||
+            FAILED(hr = resource->CreateSharedHandle(
+                       nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, nullptr, &slot.shared)))
+            return Fail("Shared texture handle", hr), false;
+    }
+    return true;
+}
+
+bool H264Encoder::CreateConverter() {
     D3D11_VIDEO_PROCESSOR_CONTENT_DESC content{};
     content.InputFrameFormat = D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE;
     content.InputWidth = content.OutputWidth = config_.width;
@@ -106,21 +132,8 @@ bool H264Encoder::CreateSlots() {
         desc.Height = config_.height;
         desc.MipLevels = desc.ArraySize = 1;
         desc.SampleDesc.Count = 1;
-        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-        desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED | D3D11_RESOURCE_MISC_SHARED_NTHANDLE;
-        if (FAILED(hr = device_->CreateTexture2D(&desc, nullptr, &slot.bgra)))
-            return Fail("Shared frame texture", hr), false;
-
-        ComPtr<IDXGIResource1> resource;
-        if (FAILED(hr = slot.bgra.As(&resource)) ||
-            FAILED(hr = resource->CreateSharedHandle(
-                       nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, nullptr, &slot.shared)))
-            return Fail("Shared texture handle", hr), false;
-
         desc.Format = DXGI_FORMAT_NV12;
         desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_VIDEO_ENCODER;
-        desc.MiscFlags = 0;
         if (FAILED(hr = device_->CreateTexture2D(&desc, nullptr, &slot.nv12))) {
             desc.BindFlags = D3D11_BIND_RENDER_TARGET;
             if (FAILED(hr = device_->CreateTexture2D(&desc, nullptr, &slot.nv12)))

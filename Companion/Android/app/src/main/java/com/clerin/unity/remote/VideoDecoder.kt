@@ -47,6 +47,9 @@ class VideoDecoder(private val events: Events, private val refreshPeriodNs: () -
         height = newHeight
     }
 
+    /** Gives the phone's decoder and its pictures back until the next video. */
+    fun stop() = synchronized(lock) { release() }
+
     fun close() {
         clearSurface()
         callbacks.quitSafely()

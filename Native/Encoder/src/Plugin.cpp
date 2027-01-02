@@ -3,6 +3,7 @@
 
 #include <cstring>
 #include <map>
+#include <optional>
 
 #include "IUnityGraphics.h"
 #include "IUnityGraphicsD3D11.h"
@@ -16,6 +17,7 @@ namespace {
 struct Session {
     H264Encoder encoder;  // declared first: destroyed after the source that uses its textures
     std::unique_ptr<FrameSource> source;
+    std::optional<Packet> tooLarge;  // waits for a larger buffer; only the waiting thread uses it
 };
 
 struct FrameRequest {
@@ -134,8 +136,8 @@ int UNITY_INTERFACE_EXPORT RemoteEncoder_Create(int width, int height, int fps, 
     config.height = height;
     config.fps = fps;
     config.bitrate = bitrate;
-    if (!session->encoder.Start(config)) return SetError(session->encoder.Error()), 0;
-    if (!session->source->Open(session->encoder)) return SetError("Cannot share textures with the encoder"), 0;
+    if (!session->encoder.Start(config, [&] { return session->source->Open(session->encoder); }))
+        return SetError(session->encoder.Error()), 0;
     std::lock_guard lock(g_mutex);
     const int id = g_nextSession++;
     g_sessions[id] = std::move(session);
@@ -165,17 +167,22 @@ UNITY_INTERFACE_EXPORT void* RemoteEncoder_PrepareFrame(int id, void* texture, u
 }
 
 // Copies the next packet. Returns 1 on success, 0 on timeout, -1 when the session is gone or failed,
-// -2 when `capacity` is too small (the packet is dropped and a key frame is requested).
+// -2 when `capacity` is too small: `info` has the size, and the next call returns the same packet. One thread only.
 int UNITY_INTERFACE_EXPORT RemoteEncoder_WaitPacket(int id, int timeoutMs, uint8_t* buffer, int capacity,
                                                     RemotePacketInfo* info) {
     auto session = Find(id);
     if (!session) return -1;
     Packet packet;
-    if (!session->encoder.WaitPacket(timeoutMs, packet)) return session->encoder.Error().empty() ? 0 : -1;
+    if (session->tooLarge) {
+        packet = std::move(*session->tooLarge);
+        session->tooLarge.reset();
+    } else if (!session->encoder.WaitPacket(timeoutMs, packet)) {
+        return session->encoder.Error().empty() ? 0 : -1;
+    }
     *info = {packet.frameId, packet.submitUs, packet.encodedUs, static_cast<int32_t>(packet.data.size()),
              packet.keyFrame ? 1 : 0};
     if (static_cast<int>(packet.data.size()) > capacity) {
-        session->encoder.RequestKeyFrame();
+        session->tooLarge = std::move(packet);
         return -2;
     }
     memcpy(buffer, packet.data.data(), packet.data.size());

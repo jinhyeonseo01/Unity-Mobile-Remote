@@ -67,7 +67,8 @@ public:
     H264Encoder(const H264Encoder&) = delete;
     H264Encoder& operator=(const H264Encoder&) = delete;
 
-    bool Start(const EncoderConfig& config);
+    // `open` opens the shared textures (SlotHandle) on the source device; it returns false when it cannot.
+    bool Start(const EncoderConfig& config, const std::function<bool()>& open);
     // Accepts no more frames and wakes up WaitPacket at once. Safe while other threads use the encoder.
     void Cancel();
     // Also frees everything. No other thread may use the encoder any more.
@@ -98,7 +99,8 @@ private:
     };
 
     bool CreateDevice();
-    bool CreateSlots();
+    bool CreateSharedTextures();
+    bool CreateConverter();
     bool CreateTransform();
     void InputLoop();
     void EventLoop();

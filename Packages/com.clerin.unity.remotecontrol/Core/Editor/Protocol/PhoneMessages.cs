@@ -169,6 +169,21 @@ namespace Clerin.UnityRemote
         public float DecoderFps;
         /// <summary>Bit per <see cref="RemoteSensor"/> the phone has.</summary>
         public uint Sensors;
+        /// <summary>0 for apps before 0.9.6, which say nothing about the processor.</summary>
+        public int ProcessorCount;
+        /// <summary>The highest frequency of any core.</summary>
+        public int ProcessorMhz;
+        /// <summary>The model and the manufacturer are empty before Android 12.</summary>
+        public string ProcessorType = "", ProcessorModel = "", ProcessorManufacturer = "";
+        /// <summary>Of the display, in pixels. -1 when unknown: before Android 12, and for apps before 0.9.6.</summary>
+        public int CornerRadius = -1;
+        /// <summary>
+        /// Outlines of the cutouts, in the same pixels as <see cref="Cutouts"/>. Empty when unknown, like the corners. Many phones
+        /// only have a rectangle here too.
+        /// </summary>
+        public Vector2[][] CutoutShapes = Array.Empty<Vector2[]>();
+        /// <summary>All of this as the phone sent it. <see cref="PhoneProfiles"/> keeps it.</summary>
+        public byte[] Message = Array.Empty<byte>();
 
         /// <summary>Apps before 0.9.3 do not say what the phone has.</summary>
         const uint k_OldSensors = 0xFF;
@@ -179,6 +194,7 @@ namespace Clerin.UnityRemote
         {
             var info = new DeviceInfo
             {
+                Message = r.Rest(),
                 Width = r.I32(),
                 Height = r.I32(),
                 Dpi = r.F32(),
@@ -204,6 +220,22 @@ namespace Clerin.UnityRemote
             info.LowLatencyDecoder = r.U8() != 0;
             info.DecoderFps = r.F32();
             info.Sensors = r.Remaining >= 4 ? r.U32() : k_OldSensors;
+            if (r.Remaining > 0)
+            {
+                info.ProcessorCount = r.I32();
+                info.ProcessorMhz = r.I32();
+                info.ProcessorType = r.Str();
+                info.ProcessorModel = r.Str();
+                info.ProcessorManufacturer = r.Str();
+                info.CornerRadius = r.I32();
+                info.CutoutShapes = new Vector2[r.U8()][];
+                for (var i = 0; i < info.CutoutShapes.Length; i++)
+                {
+                    var shape = info.CutoutShapes[i] = new Vector2[r.U8()];
+                    for (var j = 0; j < shape.Length; j++)
+                        shape[j] = new Vector2(r.F32(), r.F32());
+                }
+            }
             if (info.Width is < 16 or > 16384 || info.Height is < 16 or > 16384)
                 throw new ProtocolException("Invalid screen size");
             return info;

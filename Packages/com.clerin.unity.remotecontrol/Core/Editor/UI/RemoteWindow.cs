@@ -24,6 +24,7 @@ namespace Clerin.UnityRemote
         WifiSection m_Wifi;
         EnvironmentSection m_Environment;
         VideoSection m_Video;
+        ProfileSection m_Profiles;
         double m_NextStats;
 
         [MenuItem("Window/Mobile Remote")]
@@ -56,8 +57,17 @@ namespace Clerin.UnityRemote
             root.Add(m_Stats = Ui.Text(marginTop: 10));
             root.Add(m_Environment = new EnvironmentSection());
             root.Add(m_Video = new VideoSection());
+            var frame = Ui.Setting("Camera and corners", "Show where the phone's camera and round corners cover the game. Only in the Device Simulator, not in the game itself.",
+                RemoteSettings.CameraAndCorners, v => RemoteSettings.CameraAndCorners = v);
+            frame.Show(RemoteSettings.View == RemoteView.DeviceSimulator);
             root.Add(Ui.Setting("Show phone in", "The Device Simulator also gives the game the phone's safe area, orientation, model and language. " +
-                "The Game view only takes its resolution.", RemoteSettings.View, v => RemoteSettings.View = v));
+                "The Game view only takes its resolution.", RemoteSettings.View, v =>
+                {
+                    RemoteSettings.View = v;
+                    frame.Show(v == RemoteView.DeviceSimulator);
+                }));
+            root.Add(frame);
+            root.Add(m_Profiles = new ProfileSection());
             root.Add(Ui.Setting("Play sound on", "Where the game is heard while it plays on the phone. Without a phone, always on the computer.",
                 RemoteSettings.Sound, v => RemoteSettings.Sound = v));
             root.Add(Ui.Setting("Phone sensors", "Motion, magnetic field, light, proximity, air pressure, hinge angle, orientation, compass and location, as far as the phone has them.",
@@ -103,6 +113,7 @@ namespace Clerin.UnityRemote
             m_Wifi.Refresh(phone);
             m_Environment.Refresh();
             m_Video.Refresh();
+            m_Profiles.Refresh();
             RefreshStats();
         }
 

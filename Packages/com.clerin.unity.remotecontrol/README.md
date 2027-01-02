@@ -72,7 +72,7 @@ To try it with a ready-made scene, import **Remote Demo** from this package's **
 | Back button | The Escape key. Three quick presses close the app, and the game goes on in the editor |
 | Leaving and returning to the app | The game pauses, and `OnApplicationFocus`, `OnApplicationPause` and `Application.focusChanged` are called |
 | Screen | Resolution, `dpi`, `safeArea`, `cutouts` and `orientation` of `Screen` |
-| Device details | Model, OS and memory in `UnityEngine.Device.SystemInfo`; language and network type in `UnityEngine.Device.Application` |
+| Device details | Model, OS, memory, processor and whether there is GPS in `UnityEngine.Device.SystemInfo`; language and network type in `UnityEngine.Device.Application` |
 
 If the game fixes its orientation with `Screen.orientation`, the phone follows. If the phone's rotation is locked, the screen stays as it would in a build. When Play ends, the editor's view, simulated device and quality level return to what they were.
 
@@ -82,6 +82,8 @@ If the game fixes its orientation with `Screen.orientation`, the phone follows. 
 |---|---|
 | **Video** | Resolution, frame rate and bitrate of the picture: *Smooth*, *Balanced* (default), *Sharp*, *Ultra* or *Custom*. [See below](#choosing-video-settings). |
 | **Show phone in** | *Device Simulator* (default), *Game View* (takes only the resolution) or *Do Not Change* |
+| **Camera and corners** | Whether the Device Simulator shows the phone's camera and round corners over the game (default: on). Only in the editor's view; the game does not change. Round corners need Android 12 or newer. Some phones only tell the area around the camera, not its exact place; it is then drawn in the middle of that area |
+| **Phones in the Device Simulator** | Every phone model that was connected stays in the Device Simulator's device list, for example as *SM-S948N (Mobile Remote)*. When a phone connects, an open Simulator selects it once; you can then choose another device. Choose the phone there to see your game with its resolution, safe area, camera and corners, also without the phone. Connecting the phone again updates it. Nothing is added to the project; **Remove** takes a phone off the list |
 | **Play sound on** | *Phone* (default), *Phone And Computer* or *Computer*. Without a phone, the sound always comes from the PC. [See below](#sound) |
 | **Phone sensors** | Whether to use the phone's sensors |
 | **Pause with app** | Whether leaving the app pauses the game |

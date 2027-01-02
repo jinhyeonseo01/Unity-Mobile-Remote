@@ -22,7 +22,7 @@ namespace Clerin.UnityRemote
         [Serializable]
         sealed class Before
         {
-            public int View = -1, GameViewSize = -1, Quality = -1, Language = -1, Network;
+            public int View = -1, GameViewSize = -1, Quality = -1, Language = -1, Network, Degrees;
             public string Device = "";
 
             public static Before Load() => JsonUtility.FromJson<Before>(SessionState.GetString(k_Key, ""));
@@ -59,7 +59,6 @@ namespace Clerin.UnityRemote
             }
             try
             {
-                SimulatorView.KeepPhone();
                 if (environment != null && environment != s_Environment)
                     ApplyEnvironment(environment);
             }
@@ -92,13 +91,15 @@ namespace Clerin.UnityRemote
             try
             {
                 Show(PlayModeWindow.PlayModeViewTypes.SimulatorView);
-                if (!s_Simulator || !SameScreen(s_Device, device))
+                PhoneProfiles.Add(device);
+                SimulatorView.SetPhones(PhoneProfiles.Phones);
+                if (!s_Simulator || !PhoneProfiles.SameModel(s_Device, device))
                 {
-                    var previous = SimulatorView.SelectPhone(device);
                     if (s_Before.Device == "")
-                        s_Before.Device = previous;
+                        (s_Before.Device, s_Before.Degrees) = (SimulatorView.Selected, SimulatorView.Degrees);
+                    SimulatorView.Select(PhoneProfiles.NameOf(device));
                 }
-                SimulatorView.Rotate(device.Rotation);
+                SimulatorView.Degrees = ScreenGeometry.SimulatorDegrees(device.Rotation);
                 s_Simulator = true;
             }
             catch (Exception e)
@@ -111,7 +112,7 @@ namespace Clerin.UnityRemote
         /// This Unity version's Simulator works differently. No reason to lose the picture: the Game view needs no
         /// internals, and the next update changes to it.
         /// </summary>
-        static void GiveUpSimulator(Exception e)
+        public static void GiveUpSimulator(Exception e)
         {
             s_SimulatorError = (e.InnerException ?? e).Message;
             s_Simulator = false;
@@ -128,10 +129,6 @@ namespace Clerin.UnityRemote
                 s_Before.View = (int)current;
             PlayModeWindow.SetViewType(type);
         }
-
-        static bool SameScreen(DeviceInfo a, DeviceInfo b) =>
-            a != null && a.Model == b.Model && ScreenGeometry.PortraitSize(a) == ScreenGeometry.PortraitSize(b) &&
-            a.Cutouts.Length == b.Cutouts.Length;
 
         static void ShowGameView(DeviceInfo device)
         {
@@ -224,8 +221,12 @@ namespace Clerin.UnityRemote
             {
                 if (before.Language >= 0 && SimulatorView.IsOpen)
                     SimulatorView.SetApplication((SystemLanguage)before.Language, (NetworkReachability)before.Network);
-                if (before.Device != "")
-                    SimulatorView.SelectOther(before.Device);
+                if (before.Device != "" && SimulatorView.IsOpen)
+                {
+                    SimulatorView.SetPhones(PhoneProfiles.Phones);
+                    SimulatorView.Select(before.Device);
+                    SimulatorView.Degrees = before.Degrees;
+                }
             }
             catch (Exception e)
             {

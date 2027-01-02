@@ -317,6 +317,8 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun videoFrame(frameId: Long, captureUs: Long, keyFrame: Boolean, data: ByteArray, offset: Int, size: Int) =
         decoder.decode(frameId, captureUs, keyFrame, data, offset, size)
 
+    override fun videoEnded() = decoder.stop()
+
     override fun sound(mixedUs: Long, sampleRate: Int, data: ByteBuffer) = sound.play(mixedUs, sampleRate, data)
 
     override fun soundEnded() = sound.stop()

@@ -52,12 +52,22 @@ namespace Clerin.UnityRemote
             set => EditorPrefs.SetString(k_Prefix + "WifiPhones", string.Join(",", value));
         }
 
+        /// <summary>The phones of <see cref="PhoneProfiles"/>, as they described themselves.</summary>
+        public static string Profiles
+        {
+            get => EditorPrefs.GetString(k_Prefix + "Profiles");
+            set => EditorPrefs.SetString(k_Prefix + "Profiles", value);
+        }
+
         /// <summary>Which editor view takes the phone's shape during Play Mode.</summary>
         public static RemoteView View
         {
             get => (RemoteView)EditorPrefs.GetInt(k_Prefix + "View", (int)RemoteView.DeviceSimulator);
             set => EditorPrefs.SetInt(k_Prefix + "View", (int)value);
         }
+
+        /// <summary>Whether the Device Simulator shows the phone's camera and round corners.</summary>
+        public static bool CameraAndCorners { get => Get("CameraAndCorners"); set => Set("CameraAndCorners", value); }
 
         public static RemoteSound Sound
         {

@@ -3,9 +3,12 @@ package com.clerin.unity.remote
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.pm.ActivityInfo
+import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.Rect
 import android.os.Build
 import android.util.DisplayMetrics
+import android.view.RoundedCorner
 import android.view.Surface
 import android.view.View
 
@@ -73,7 +76,33 @@ class PhoneScreen(private val activity: Activity) {
             lowLatency = PhoneDecoder.hasLowLatency,
             decoderFps = PhoneDecoder.maxFps(gameWidth, gameHeight),
             sensors = sensors,
+            processor = PhoneProcessor.info,
+            cornerRadius = cornerRadius(root),
+            cutoutShapes = if (Build.VERSION.SDK_INT >= 31 && !insideSafeArea) outlines(cutout?.cutoutPath) else emptyList(),
         )
+    }
+
+    private fun outlines(path: Path?): List<List<Float>> {
+        val result = mutableListOf<List<Float>>()
+        val measure = PathMeasure(path ?: return result, true)
+        val point = FloatArray(2)
+        do {
+            if (measure.length < 1) continue
+            val count = (measure.length / OUTLINE_STEP).toInt().coerceIn(8, 128)
+            result += (0 until count).flatMap {
+                measure.getPosTan(measure.length * it / count, point, null)
+                point.asList().toList()
+            }
+        } while (measure.nextContour() && result.size < 8)
+        return result
+    }
+
+    private fun cornerRadius(root: View): Int {
+        val insets = root.rootWindowInsets
+        if (Build.VERSION.SDK_INT < 31 || insets == null)
+            return -1
+        // Null for a corner that is not round.
+        return (RoundedCorner.POSITION_TOP_LEFT..RoundedCorner.POSITION_BOTTOM_LEFT).maxOf { insets.getRoundedCorner(it)?.radius ?: 0 }
     }
 
     private fun edges(r: Rect) = Edges(r.left, r.top, r.right, r.bottom)
@@ -93,5 +122,10 @@ class PhoneScreen(private val activity: Activity) {
             1 or 4 or 8 -> if (ignoreLock) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_USER
             else -> if (ignoreLock) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         }
+    }
+
+    private companion object {
+        /** Distance of the points on a cutout's outline, in pixels. */
+        const val OUTLINE_STEP = 3
     }
 }

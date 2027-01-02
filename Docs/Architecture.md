@@ -55,6 +55,8 @@ The folders in `Core/Editor`:
 | `Sound` | `SoundStream` | Sends the game's sound uncompressed |
 | `View` | `PhoneView` | Matches the view and quality level to the phone during Play, and undoes it afterwards |
 | | `SimulatorView`, `EditorInternals` | Where Unity's internal APIs are used. See the table below |
+| | `PhoneProfiles` | Remembers each phone model that was connected, on this PC only, and keeps them in the Device Simulator's list |
+| | `PhoneFrame` | The picture of the phone's edge, round corners and camera that the Device Simulator lays over the game |
 | | `ScreenGeometry` | Turns the safe area and cutouts all four ways |
 | `Adb` | `AdbClient` | Talks to the adb server directly |
 | | `PhoneList` | Turns the lines (connections) of adb's list into phones and chooses the one to use |
@@ -146,7 +148,7 @@ While the app is not connected, the editor also checks every 3 seconds whether t
 | `MainActivity` | Screen layout and lifecycle. Brings what the editor sends to the screen, and what happens on the phone to the editor |
 | `RemoteClient` | Connecting the sockets and retrying |
 | `Protocol`, `Messages` | Message types and contents. The field layout is only here |
-| `PhoneScreen` | Screen size, cutouts, refresh rate, allowed orientations |
+| `PhoneScreen`, `PhoneProcessor` | Screen size, cutouts, corners, refresh rate, allowed orientations; the processor |
 | `PhoneDecoder`, `VideoDecoder`, `FramePacer` | Choosing a decoder, decoding, timing the display |
 | `SoundPlayer`, `SoundBuffer` | Sound output; storing just enough to avoid gaps |
 | `SensorSender` with `OrientationSender` and `CompassSender`, `LocationSender` | Sensors; location and its permission |
@@ -156,14 +158,14 @@ While the app is not connected, the editor also checks every 3 seconds whether t
 ## The way of the video
 
 1. `FrameEnd` reports after `Awaitable.EndOfFrameAsync`, which needs no object in the game, and `VideoStream.Capture` takes the final picture as a texture, UI overlays included. Only when stepping through frames while paused is the view's texture read instead.
-2. The picture is scaled to the size to send and handed to the DLL on the render thread. The DLL copies it within the GPU through shared textures (4). The raw picture never goes through the CPU.
+2. The picture is scaled to the size to send and handed to the DLL on the render thread. The DLL copies it within the GPU through shared textures (4). Unity's device must open them before the DLL makes its video views of them; the other way round, Windows never gives their memory back. The raw picture never goes through the CPU.
 3. The DLL converts BGRA to NV12 on its own D3D11 device and feeds a Media Foundation hardware encoder, in low-latency mode, without B-frames, and with key frames only on request.
 4. The sending thread sends the packets. The app answers with `VIDEO_RECEIVED` as soon as one arrives.
 5. The app decodes with `MediaCodec` straight to the screen's surface. `FramePacer` keeps the game's frame spacing while fitting it to the display's refresh.
 
 The principle is to **never queue up**. H.264 frames refer to earlier ones, so a compressed frame is never dropped. The PC only drops frames before compressing, the phone only after decoding. If the phone misses a frame, it asks for a new key frame with `VIDEO_NEED_KEY_FRAME`.
 
-When the resolution or settings change, a new `VideoPipeline` is created and everything is sent again, beginning with `VIDEO_CONFIG`.
+When the resolution or settings change, a new `VideoPipeline` is created and everything is sent again, beginning with `VIDEO_CONFIG`. When Play ends, the editor closes the video socket and the app gives the phone's decoder back.
 
 ## The way of the sound
 
@@ -186,7 +188,9 @@ Sound that bypasses the `AudioListener` (FMOD Studio, Wwise, sources without a m
 
 ## Matching the screen
 
-`PhoneView` switches to the Device Simulator and adds the connected phone as a device that exists only in memory. No file is created in the project. If this fails because an internal API has changed, the Game view is used.
+`PhoneProfiles` keeps the device message of every phone model that was connected (manufacturer and model number) in `EditorPrefs`, and replaces it when the phone says something else. `SimulatorView` lists these phones in every open Device Simulator as devices that exist only in memory. No file is created in the project. Unity makes its device list anew when assets change, scripts reload or a Simulator opens, so the list is checked four times a second, and right after a script reload so that the first `Awake` already sees the chosen phone. Without a remembered phone, the Simulator is not touched. A phone that connects is selected once in an open Simulator, if **Show phone in** is set to it; outside Play, the selection is otherwise left to the user. Coming back after a script reload (within 15 seconds) or a short loss of the connection (3 seconds) does not count as connecting.
+
+During Play, `PhoneView` switches to the Device Simulator and selects the connected phone. If this fails because an internal API has changed, the Game view is used.
 
 The earlier values are kept in `SessionState`. They survive a script reload during Play, so they can be restored when Play ends.
 
@@ -196,7 +200,7 @@ Check these first when upgrading Unity.
 
 | Location | What it uses | If it is gone |
 |---|---|---|
-| `View/SimulatorView.cs` | The Device Simulator's device selection, rotation, language and network | The Game view is used and the window says why |
+| `View/SimulatorView.cs` | The Device Simulator's device list, selection, rotation, language and network | The Game view is used and the window says why |
 | `View/EditorInternals.cs` | The Game view's selected resolution, quality levels per platform, the view's render texture, the common type of both views | The resolution is not restored, the quality is not changed, single steps while paused do not appear on the phone, clicks in other windows may reach a game in the Simulator |
 | `Input/GameTextField.cs` | The list of UI Toolkit panels, character validation of `TMP_InputField` | The keyboard does not open for some fields, or characters are not validated |
 

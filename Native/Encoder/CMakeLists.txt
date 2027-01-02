@@ -21,4 +21,4 @@ target_include_directories(UnityRemoteEncoder PRIVATE "${UNITY_PLUGIN_API}")
 target_link_libraries(UnityRemoteEncoder PRIVATE encoder_core)
 
 add_executable(encoder_test test/EncoderTest.cpp)
-target_link_libraries(encoder_test PRIVATE encoder_core winmm)
+target_link_libraries(encoder_test PRIVATE encoder_core winmm pdh)

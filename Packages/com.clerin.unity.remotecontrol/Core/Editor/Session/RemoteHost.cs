@@ -49,6 +49,8 @@ namespace Clerin.UnityRemote
             if (AssetDatabase.IsAssetImportWorkerProcess() || Application.isBatchMode || !CurrentPlayer.IsMainEditor)
                 return;
             AssemblyReloadEvents.beforeAssemblyReload += () => Stop(false);
+            // Before the game's first Awake, which may ask for the simulated screen.
+            AssemblyReloadEvents.afterAssemblyReload += PhoneProfiles.Show;
             EditorApplication.quitting += () => Stop(true);
             EditorApplication.playModeStateChanged += _ => FollowPlay();
             EditorApplication.update += Update;
@@ -190,6 +192,7 @@ namespace Clerin.UnityRemote
                 SessionState.SetString(k_PhoneKey, s_Phone.Id ?? "");
             s_Phone?.Dispose(closeTunnel);
             s_Phone = null;
+            SimulatorView.Dispose();
         }
 
         // ---- other threads ----
@@ -294,6 +297,7 @@ namespace Clerin.UnityRemote
             FollowPlay();
             var session = s_Session;
             session?.Report(CurrentState(), s_Input.SensorRequest);
+            PhoneProfiles.Update(session?.Device);
             if (s_Game is not { } game)
                 return;
             game.Update(session, s_Phone?.IsWireless ?? false);

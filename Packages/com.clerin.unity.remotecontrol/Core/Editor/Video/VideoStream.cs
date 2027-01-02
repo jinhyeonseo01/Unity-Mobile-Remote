@@ -11,13 +11,13 @@ namespace Clerin.UnityRemote
     /// </summary>
     sealed class VideoStream : IDisposable
     {
-        const int k_MaxPacket = 8 * 1024 * 1024;
+        /// <summary>Most compressed frames are smaller; the buffer grows for a larger one.</summary>
+        const int k_PacketBuffer = 512 * 1024;
 
         readonly Connection m_Connection;
         readonly ClockSync m_Clock;
         readonly bool m_Wireless;
         readonly CommandBuffer m_Commands = new CommandBuffer { name = "Mobile Remote" };
-        readonly byte[] m_Packet = new byte[k_MaxPacket];
 
         volatile VideoPipeline m_Pipeline;
         volatile string m_Error;
@@ -131,20 +131,23 @@ namespace Clerin.UnityRemote
         void Send(NativeEncoder encoder)
         {
             var head = new WireWriter();
+            var data = new byte[k_PacketBuffer];
             while (true)
             {
-                var result = encoder.WaitPacket(200, m_Packet, out var packet);
+                var result = encoder.WaitPacket(200, data, out var packet);
                 if (result == PacketResult.Stopped)
                 {
                     if (!encoder.IsDisposed)
                         m_Error = encoder.Error;
                     return;
                 }
+                if (result == PacketResult.TooLarge)
+                    data = new byte[Math.Max(packet.Size, data.Length * 2)];
                 if (result != PacketResult.Ready)
                     continue;
                 var captured = Latency.Encoded(packet.FrameId, packet.EncodedUs);
                 if (!m_Connection.Send(head.VideoFrame(packet.FrameId, captured, packet.KeyFrame != 0, packet.Size),
-                        new ArraySegment<byte>(m_Packet, 0, packet.Size)))
+                        new ArraySegment<byte>(data, 0, packet.Size)))
                     return;
             }
         }

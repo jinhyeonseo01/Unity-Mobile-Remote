@@ -72,7 +72,7 @@ Unity エディターを 2 つ開いている場合は、先に接続したほ�
 | 戻るボタン | Escape キー。すばやく 3 回押すとアプリが終了し、ゲームはエディターで続きます |
 | アプリを離れる、戻る | ゲームが一時停止し、`OnApplicationFocus`、`OnApplicationPause`、`Application.focusChanged` が呼ばれる |
 | 画面 | `Screen` の解像度、`dpi`、`safeArea`、`cutouts`、`orientation` |
-| 端末の情報 | `UnityEngine.Device.SystemInfo` の機種、OS、メモリ。`UnityEngine.Device.Application` の言語とネットワークの種類 |
+| 端末の情報 | `UnityEngine.Device.SystemInfo` の機種、OS、メモリ、CPU、GPS の有無。`UnityEngine.Device.Application` の言語とネットワークの種類 |
 
 ゲームが `Screen.orientation` で向きを固定すると、スマートフォンもそれに従います。スマートフォンの画面の回転がロックされている場合は、ビルドと同じく画面は回転しません。Play を終えると、エディターのビュー、シミュレートするデバイス、品質レベルは元に戻ります。
 
@@ -82,6 +82,8 @@ Unity エディターを 2 つ開いている場合は、先に接続したほ�
 |---|---|
 | **Video** | 映像の解像度、フレームレート、ビットレート：*Smooth*、*Balanced*（既定）、*Sharp*、*Ultra*、*Custom*。[下記参照](#映像設定の選び方) |
 | **Show phone in** | *Device Simulator*（既定）、*Game View*（解像度のみ合わせる）、*Do Not Change*（変更しない） |
+| **Camera and corners** | Device Simulator で、端末のカメラと丸い角をゲームの上に表示するか（既定：オン）。変わるのはエディターでの見た目だけで、ゲームには影響しません。丸い角の表示には Android 12 以降が必要です。カメラの正確な位置ではなく周囲の領域だけを知らせる端末では、その中央に描きます |
+| **Phones in the Device Simulator** | 接続したことのあるスマートフォンは、モデルごとに 1 つずつ Device Simulator のデバイス一覧に残ります（例：*SM-S948N (Mobile Remote)*）。スマートフォンが接続されると、開いている Simulator で一度だけ自動的に選択され、その後は別のデバイスに変更できます。一覧で選ぶと、スマートフォンがなくても、その解像度、セーフエリア、カメラ、角でゲームを確認できます。もう一度接続すると最新の値に更新されます。プロジェクトには何も追加されません。**Remove** で一覧から削除できます |
 | **Play sound on** | 音を出す場所：*Phone*（既定）、*Phone And Computer*（両方）、*Computer*。スマートフォンがないときは常に PC から出ます。[下記参照](#サウンド) |
 | **Phone sensors** | スマートフォンのセンサーを使うかどうか |
 | **Pause with app** | アプリを離れたときにゲームを一時停止するかどうか |

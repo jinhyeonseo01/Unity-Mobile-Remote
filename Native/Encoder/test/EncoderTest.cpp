@@ -10,6 +10,7 @@
 #include <cstring>
 #include <thread>
 
+#include <pdh.h>
 #include <timeapi.h>
 
 using namespace remote;
@@ -161,11 +162,27 @@ double ProcessCpuSeconds() {
     return t(k) + t(u);
 }
 
+// What the Task Manager shows for this process. DXGI's QueryVideoMemoryInfo leaves out memory that no object of ours
+// holds any more, which is just what a leak looks like. Negative when unknown.
 double GpuMemoryMb() {
-    ComPtr<IDXGIAdapter3> adapter;
-    DXGI_QUERY_VIDEO_MEMORY_INFO info{};
-    if (SUCCEEDED(PickAdapter().As(&adapter))) adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info);
-    return info.CurrentUsage / 1048576.0;
+    Sleep(500);  // the counter lags behind
+    PDH_HQUERY query = nullptr;
+    PDH_HCOUNTER counter = nullptr;
+    const std::wstring path = L"\\GPU Process Memory(pid_" + std::to_wstring(GetCurrentProcessId()) + L"_*)\\Dedicated Usage";
+    if (PdhOpenQueryW(nullptr, 0, &query) != ERROR_SUCCESS) return -1;
+    double sum = -1;
+    DWORD size = 0, count = 0;
+    if (PdhAddEnglishCounterW(query, path.c_str(), 0, &counter) == ERROR_SUCCESS && PdhCollectQueryData(query) == ERROR_SUCCESS) {
+        PdhGetFormattedCounterArrayW(counter, PDH_FMT_LARGE, &size, &count, nullptr);
+        std::vector<uint8_t> buffer(size);
+        auto* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buffer.data());
+        if (size > 0 && PdhGetFormattedCounterArrayW(counter, PDH_FMT_LARGE, &size, &count, items) == ERROR_SUCCESS) {
+            sum = 0;
+            for (DWORD i = 0; i < count; i++) sum += items[i].FmtValue.largeValue / 1048576.0;
+        }
+    }
+    PdhCloseQuery(query);
+    return sum;
 }
 
 std::unique_ptr<TestDevice> MakeDevice(const char* api, int width, int height) {
@@ -184,7 +201,7 @@ int Restart(const char* api, int width, int height, int count) {
         config.adapter = source->Adapter();
         config.width = width;
         config.height = height;
-        if (!encoder.Start(config) || !source->Open(encoder)) return printf("FAIL %s\n", encoder.Error().c_str()), false;
+        if (!encoder.Start(config, [&] { return source->Open(encoder); })) return printf("FAIL %s\n", encoder.Error().c_str()), false;
         Packet packet;
         for (int i = 0; i < 3; i++) {
             const int slot = encoder.AcquireSlot();
@@ -208,7 +225,8 @@ int Restart(const char* api, int width, int height, int count) {
     const int64_t start = NowUs();
     for (int i = 0; i < count; i++)
         if (!run()) return 1;
-    const double each = (NowUs() - start) / 1000.0 / count, grown = GpuMemoryMb() - before;
+    const double each = (NowUs() - start) / 1000.0 / count, after = GpuMemoryMb(), grown = after - before;
+    if (before < 0 || after < 0) return puts("FAIL cannot read the graphics memory"), 1;
     printf("restart %s %dx%d x%d | %.0f ms each | memory %.0f MB, grown by %.1f MB\n", api, width, height, count, each, before, grown);
     return grown < 40 ? 0 : 1;
 }
@@ -231,7 +249,7 @@ int main(int argc, char** argv) {
     config.height = height;
     config.fps = fps;
     config.bitrate = atoi(argv[6]);
-    if (!encoder.Start(config) || !source->Open(encoder)) return printf("FAIL %s\n", encoder.Error().c_str()), 1;
+    if (!encoder.Start(config, [&] { return source->Open(encoder); })) return printf("FAIL %s\n", encoder.Error().c_str()), 1;
 
     FILE* file = argc > 7 ? fopen(argv[7], "wb") : nullptr;
     std::vector<double> latency;

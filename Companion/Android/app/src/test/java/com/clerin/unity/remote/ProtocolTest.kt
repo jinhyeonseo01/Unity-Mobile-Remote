@@ -45,11 +45,14 @@ class ProtocolTest {
             insets = Edges(139, 1, 2, 3), cutouts = listOf(Edges(0, 680, 139, 760)),
             manufacturer = "Maker", model = "Phone", os = "Android OS 17 / API-37", memoryMb = 11264,
             decoder = "dec", lowLatency = true, decoderFps = 240f, sensors = 0x1dff,
+            processor = Processor(8, 4740, "ARM64 FP ASIMD AES", "SoC1", "Chip"), cornerRadius = 150,
+            cutoutShapes = listOf(listOf(700f, 40f, 740f, 40f, 720f, 80f)),
         )
         assertArrayEquals(
             hex(
                 "300c0000 a0050000 0000fa43 0000f042 01 8b000000 01000000 02000000 03000000 01 00000000 a8020000 8b000000 f8020000 " +
-                    "0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043 ff1d0000"
+                    "0500 4d616b6572 0500 50686f6e65 1600 416e64726f6964204f53203137202f204150492d3337 002c0000 0000 0300 646563 01 00007043 ff1d0000 " +
+                    "08000000 84120000 1200 41524d3634204650204153494d4420414553 0400 536f4331 0400 43686970 96000000 01 03 00002f44 00002042 00003944 00002042 00003444 0000a042"
             ),
             payload(AppMessages.deviceInfo(info)),
         )

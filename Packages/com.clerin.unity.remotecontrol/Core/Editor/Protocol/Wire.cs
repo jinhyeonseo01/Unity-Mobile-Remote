@@ -138,6 +138,9 @@ namespace Clerin.UnityRemote
         /// <summary>Check this before reading a field that an older peer does not send.</summary>
         public int Remaining => m_Data.Length;
 
+        /// <summary>A copy of what is not read yet.</summary>
+        public readonly byte[] Rest() => m_Data.ToArray();
+
         ReadOnlySpan<byte> Take(int count)
         {
             if (m_Data.Length < count)

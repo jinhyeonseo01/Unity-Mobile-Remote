@@ -53,6 +53,20 @@ namespace Clerin.UnityRemote
             return result;
         }
 
+        /// <summary>The outlines of the cutouts in portrait, from the bottom left.</summary>
+        public static Vector2[][] PortraitShapes(DeviceInfo info)
+        {
+            var size = new Vector2(info.Width, info.Height);
+            var shapes = info.CutoutShapes;
+            for (var turns = info.Rotation; turns % 4 != 0; turns++)
+            {
+                var width = size.x;
+                shapes = shapes.Select(s => s.Select(p => new Vector2(p.y, width - p.x)).ToArray()).ToArray();
+                size = new Vector2(size.y, size.x);
+            }
+            return shapes.Select(s => s.Select(p => new Vector2(p.x, size.y - p.y)).ToArray()).ToArray();
+        }
+
         static RectInt Turn(RectInt r, int width) => new RectInt(r.y, width - r.xMax, r.height, r.width);
 
         static Rect FromBottom(RectInt r, int height) => new Rect(r.x, height - r.yMax, r.width, r.height);

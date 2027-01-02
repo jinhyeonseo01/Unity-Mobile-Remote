@@ -83,7 +83,7 @@ namespace Clerin.UnityRemote
         /// <summary>Data for exactly one render event.</summary>
         public IntPtr PrepareFrame(IntPtr texture, ulong frameId) => RemoteEncoder_PrepareFrame(m_Id, texture, frameId);
 
-        /// <summary>Waits for the next compressed frame. One that is too large is lost, and the next will be a key frame.</summary>
+        /// <summary>Waits for the next compressed frame. For one that is too large, call again with a buffer of the size in <paramref name="info"/>.</summary>
         public PacketResult WaitPacket(int timeoutMs, byte[] buffer, out PacketInfo info) =>
             (PacketResult)RemoteEncoder_WaitPacket(m_Id, timeoutMs, buffer, buffer.Length, out info);
 

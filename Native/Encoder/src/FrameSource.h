@@ -12,6 +12,7 @@ class FrameSource {
 public:
     virtual ~FrameSource() = default;
     virtual LUID Adapter() const = 0;
+    // Opens the encoder's shared textures. Call while the encoder starts, see H264Encoder::Start.
     virtual bool Open(H264Encoder& encoder) = 0;
     // Records and submits the copy. `wait` blocks until the GPU finished it.
     virtual bool Copy(int slot, void* texture, std::function<bool()>& wait) = 0;

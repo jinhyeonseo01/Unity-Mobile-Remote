@@ -72,7 +72,7 @@
 | 返回键 | Escape 键。快速按三次会关闭应用，游戏在编辑器中继续运行 |
 | 离开和返回应用 | 游戏暂停，并调用 `OnApplicationFocus`、`OnApplicationPause` 和 `Application.focusChanged` |
 | 屏幕 | `Screen` 的分辨率、`dpi`、`safeArea`、`cutouts` 和 `orientation` |
-| 设备信息 | `UnityEngine.Device.SystemInfo` 中的型号、操作系统和内存；`UnityEngine.Device.Application` 中的语言和网络类型 |
+| 设备信息 | `UnityEngine.Device.SystemInfo` 中的型号、操作系统、内存、处理器以及是否支持 GPS；`UnityEngine.Device.Application` 中的语言和网络类型 |
 
 如果游戏用 `Screen.orientation` 固定了方向，手机也会跟随。如果手机锁定了屏幕旋转，画面会像在构建中一样不旋转。Play 结束后，编辑器的视图、模拟设备和质量等级会恢复原样。
 
@@ -82,6 +82,8 @@
 |---|---|
 | **Video** | 画面的分辨率、帧率和码率：*Smooth*、*Balanced*（默认）、*Sharp*、*Ultra* 或 *Custom*。[见下文](#选择视频设置) |
 | **Show phone in** | *Device Simulator*（默认）、*Game View*（只采用分辨率）或 *Do Not Change*（不更改） |
+| **Camera and corners** | 是否在 Device Simulator 中显示手机的摄像头和圆角（默认开启）。只改变编辑器中的显示，不影响游戏。圆角需要 Android 12 或更高版本。有些手机只提供摄像头周围的区域而不提供准确位置，此时画在该区域的中央 |
+| **Phones in the Device Simulator** | 连接过的手机会按型号各保留一个在 Device Simulator 的设备列表中（例如 *SM-S948N (Mobile Remote)*）。手机连接时，已打开的 Simulator 会自动选择它一次，之后可以改选其他设备。在列表中选择它，即使没有连接手机，也能以它的分辨率、安全区域、摄像头和圆角查看游戏。再次连接手机时会更新为最新的值。不会向项目添加任何内容；点击 **Remove** 可将其从列表中移除 |
 | **Play sound on** | 声音播放位置：*Phone*（默认）、*Phone And Computer*（两者）或 *Computer*。没有手机时始终由电脑播放。[见下文](#声音) |
 | **Phone sensors** | 是否使用手机的传感器 |
 | **Pause with app** | 离开应用时是否暂停游戏 |
