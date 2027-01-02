@@ -73,9 +73,9 @@ namespace Clerin.UnityRemote
         /// <summary>An app that is too old to work is not a note but the window's next step.</summary>
         static void CheckApp(List<EnvironmentProblem> problems)
         {
-            if (RemoteHost.Status < RemoteStatus.OpenApp || RemoteHost.Installing || RemoteHost.AppUpdateReason is not { } reason)
+            if (RemoteHost.Status < RemoteStatus.OpenApp || RemoteHost.App is not { IsInstalling: false, UpdateReason: { } reason } app)
                 return;
-            problems.Add(new EnvironmentProblem(RemoteHost.InstallError ?? reason, false, "Update app", RemoteHost.InstallApp));
+            problems.Add(new EnvironmentProblem(app.Error ?? reason, false, "Update app", app.Install));
         }
 
         /// <summary>Opens the encoder once; that is the only reliable way to know whether it works.</summary>

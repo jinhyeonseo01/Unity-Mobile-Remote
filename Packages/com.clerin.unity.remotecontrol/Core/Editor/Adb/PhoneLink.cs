@@ -47,7 +47,7 @@ namespace Clerin.UnityRemote
         /// <summary>Guards the facts about the current phone, which must all be about the same one.</summary>
         readonly object m_Lock = new object();
         volatile PhoneRoute m_Route;
-        string m_AppPath = "";
+        volatile InstalledApp m_App = InstalledApp.None;
 
         /// <param name="chosen">The phone that the user once chose, or null.</param>
         /// <param name="current">The phone used before a script reload, or null.</param>
@@ -80,11 +80,11 @@ namespace Clerin.UnityRemote
         /// <summary>Whether the current phone is reached over Wi-Fi.</summary>
         public volatile bool IsWireless;
         /// <summary>Version of the app on the phone, or null when it is not installed.</summary>
-        public volatile string AppVersion;
+        public string AppVersion => m_App.Version;
         /// <summary>The project open in another editor that has the current phone, or null.</summary>
         public volatile string OtherProject;
         /// <summary>SHA-256 of the app on the phone, or empty.</summary>
-        public volatile string AppHash;
+        public string AppHash => m_App.Hash;
         /// <summary>Why the last command to the phone failed, or null.</summary>
         public volatile string Error;
         /// <summary>Every phone that answers now; a new list for every change.</summary>
@@ -200,7 +200,7 @@ namespace Clerin.UnityRemote
                     Talk(route =>
                     {
                         OpenTunnel(route);
-                        if (FindAppPath(route.Serial) != m_AppPath)
+                        if (InstalledApp.FindPath(m_Adb, route.Serial) != m_App.Path)
                             RefreshApp();
                     });
             }
@@ -245,7 +245,7 @@ namespace Clerin.UnityRemote
             var samePhone = next.Id == Id;
             try
             {
-                var app = FindApp(next.Route.Serial);
+                var app = InstalledApp.Find(m_Adb, next.Route.Serial);
                 // The phone that is left first, so that its app cannot come back.
                 if (!samePhone)
                 {
@@ -334,17 +334,15 @@ namespace Clerin.UnityRemote
         /// <summary>Finds out which app is on the phone. Blocks; call off the main thread.</summary>
         public void RefreshApp() => Talk(route =>
         {
-            var app = FindApp(route.Serial);
+            var app = InstalledApp.Find(m_Adb, route.Serial);
             lock (m_Lock)
                 if (route == m_Route)
                     SetApp(app);
         });
 
-        void SetApp((string Path, string Version, string Hash) app)
+        void SetApp(InstalledApp app)
         {
-            m_AppPath = app.Path;
-            AppVersion = app.Version;
-            AppHash = app.Hash;
+            m_App = app;
             SetStatus();
         }
 
@@ -353,26 +351,6 @@ namespace Clerin.UnityRemote
         {
             lock (m_Lock)
                 Status = AppVersion == null ? PhoneStatus.AppMissing : OtherProject != null ? PhoneStatus.InOtherEditor : PhoneStatus.Ready;
-        }
-
-        (string Path, string Version, string Hash) FindApp(string serial)
-        {
-            const string field = "versionName=";
-            var path = FindAppPath(serial);
-            if (path == "")
-                return ("", null, "");
-            var text = m_Adb.Shell(serial, $"dumpsys package {Wire.AppId} | grep {field}");
-            var at = text.IndexOf(field, StringComparison.Ordinal);
-            return (path, at < 0 ? "" : text.Substring(at + field.Length).Split('\n')[0].Trim(),
-                m_Adb.Shell(serial, $"sha256sum {path}").Split(' ')[0].Trim());
-        }
-
-        /// <summary>The app's file, or empty when it is not installed. Every installation gets a new name.</summary>
-        string FindAppPath(string serial)
-        {
-            const string field = "package:";
-            var line = m_Adb.Shell(serial, $"pm path --user 0 {Wire.AppId}").Split('\n')[0].Trim();
-            return line.StartsWith(field) ? line.Substring(field.Length) : "";
         }
 
         /// <summary>

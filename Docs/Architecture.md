@@ -33,6 +33,7 @@ The folders in `Core/Editor`:
 | | `RemoteServer`, `Connection` | Accepting sockets and greeting; reading and writing whole messages |
 | | `PhoneSession` | Everything belonging to one connection: phone details, clock, time of the last answer, video and sound sockets. Thrown away as a whole when the connection ends |
 | | `Heartbeat` | Checks the connection. Runs apart from the main thread |
+| | `PlaySession` | Everything belonging to one Play: its frames, video and sound streams, and what is done for the game on every update. Thrown away as a whole when the game ends |
 | | `PlayWatch` | Tells when a game starts and ends. See "Start and end of a game" below |
 | | `FrameEnd` | Tells when a frame is completely drawn, for one Play |
 | | `GameFrames` | Game speed, being covered, and single steps while paused, for one Play |
@@ -59,10 +60,16 @@ The folders in `Core/Editor`:
 | | `PhoneList` | Turns the lines (connections) of adb's list into phones and chooses the one to use |
 | | `WifiLink` | Finds the phones the user enabled on the network and connects them through adb |
 | | `PhoneLink` | Checks that phones answer and keeps a tunnel open only on the one in use |
-| | `LinkTest` | Measures the way to the phone with plain shell commands over adb, so the app is not involved |
+| | `LinkTest`, `LinkReport` | Measures the way to the phone with plain shell commands over adb, so the app is not involved; what the numbers mean for the chosen video |
 | | `OtherEditor` | Asks another Unity editor on this PC whether it has the phone, and takes the phone from it |
+| | `InstalledApp` | Finds out which app a phone has |
+| | `AppInstaller` | Installs the app in the background and knows whether it should be updated |
 | | `AppFile` | Decides which app to install: the one built here if there is one, otherwise the one from the newest GitHub release |
-| `UI` | `RemoteWindow`, `RemoteToolbar`, `EnvironmentChecks` | Window, toolbar button, checks of the environment |
+| `UI` | `RemoteWindow` | The window: what the phone is doing and the next step. Its parts are the sections below |
+| | `PhoneSection`, `ConnectionSection`, `WifiSection`, `EnvironmentSection`, `VideoSection` | One part of the window each: its elements and how they are kept up to date |
+| | `Ui` | The few kinds of elements the window is made of |
+| | `RemoteToolbar` | Toolbar button |
+| | `EnvironmentChecks` | Checks of this PC, the project and the phone |
 
 ### Lifetime of state
 
@@ -70,17 +77,17 @@ State with the same lifetime lives in one object. At the end the object is throw
 
 | Lifetime | Objects |
 |---|---|
-| Until scripts are reloaded | `RemoteServer`, `PhoneLink`, `WifiLink`, `Heartbeat`, `PlayInput` |
+| Until scripts are reloaded | `RemoteServer`, `PhoneLink`, `WifiLink`, `AppInstaller`, `Heartbeat`, `PlayWatch`, `PlayInput` |
 | One phone connection | `PhoneSession` |
-| One Play | `FrameEnd`, `GameFrames`, `RemoteInput` |
-| While connected during Play | `VideoStream`, `SoundStream` |
+| One Play | `PlaySession` with `FrameEnd` and `GameFrames` |
+| While connected during Play | `VideoStream`, `SoundStream`, `RemoteInput` |
 | While the video size and settings stay the same | `VideoPipeline` |
 
 Classes with static fields that outlive Play carry `[NoAutoStaticsCleanup]`. It keeps Unity from clearing them in projects that do not reload the domain.
 
 ### Start and end of a game
 
-`PlayWatch` compares `EditorApplication.isPlaying` and `isPlayingOrWillChangePlaymode` with what it knew before, on every editor update and on every play mode event. Do not tie anything to a single `PlayModeStateChange`: when the user opens a scene during Play, Unity goes straight to `EnteredEditMode` without `ExitingPlayMode` (6000.7.1f1). Whatever belongs to a game is made in `RemoteHost.BeginPlay` and thrown away in `EndPlay`; `PhoneView.Restore` follows once the editor is in Edit Mode.
+`PlayWatch` compares `EditorApplication.isPlaying` and `isPlayingOrWillChangePlaymode` with what it knew before, on every editor update and on every play mode event. Do not tie anything to a single `PlayModeStateChange`: when the user opens a scene during Play, Unity goes straight to `EnteredEditMode` without `ExitingPlayMode` (6000.7.1f1). Whatever belongs to a game lives in the `PlaySession` that `RemoteHost.BeginPlay` makes and `EndPlay` throws away; `PhoneView.Restore` follows once the editor is in Edit Mode.
 
 `Core/PlayMode` only has `EditorSoundTap`, which listens to the game's sound. It is separate because an editor-only assembly cannot contain MonoBehaviours.
 
@@ -90,7 +97,7 @@ A game built from a project with this package contains none of it: `Core/Editor`
 
 ### Threads
 
-- **Main thread**: `RemoteHost.Update` (sending the state, matching the screen), delivering input, capture.
+- **Main thread**: `RemoteHost.Update` (sending the state) and `PlaySession.Update` (matching the screen, streams), delivering input, capture.
 - **One per socket**: only puts received messages into queues or shared fields. Never calls the Unity API.
 - **Sending video**: takes packets from the encoder and sends them.
 - **Sending sound**: sends the blocks filled by Unity's audio thread. The audio thread never waits; when sending falls behind, new blocks are dropped.
