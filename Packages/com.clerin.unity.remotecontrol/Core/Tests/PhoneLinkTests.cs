@@ -285,7 +285,8 @@ namespace Clerin.UnityRemote.Tests
             StartWifi("A");
             Uses("A", true);
             m_Adb.Silence(FakeAdb.NetworkName("A"), true);
-            Shows("");
+            // Takes two unanswered checks, which is up to 6.5 seconds.
+            Eventually(() => Shown == "", "Expected no phone", 15);
             // Silent is the old connection, not the phone.
             Eventually(() => Shown == "A~" && m_Link.Status == PhoneStatus.Ready, "Expected a new connection", 15);
         }
@@ -446,6 +447,66 @@ namespace Clerin.UnityRemote.Tests
             Eventually(() => m_Link.Status == PhoneStatus.Ready && m_Link.AppVersion == "2.0", "Expected the new app");
         }
 
+        [Test]
+        public void RefreshingBringsBackAnOfflinePhone()
+        {
+            m_Adb.Plug("A", "A", "offline");
+            Start();
+            Thread.Sleep(200);
+            Assert.IsEmpty(m_Link.Phones);
+            m_Link.RefreshDevices();
+            Uses("A");
+        }
+
+        [Test]
+        public void TestMeasuresTheConnection()
+        {
+            m_Adb.Plug("A", "A");
+            Start();
+            Uses("A");
+            var started = m_Link.StartTest(1_000_000, 60);
+            Assert.IsNotNull(started);
+            started.Dispose();
+            var route = m_Link.Routes[0];
+            using var test = new LinkTest(new AdbClient(m_Adb.Port), route, 10_000_000, 60, 0.5f);
+            Eventually(() => !test.IsRunning, "Expected the test to end", 20);
+            Assert.IsNull(test.Error);
+            Assert.Greater(test.Report.Megabits, 10);
+            Assert.Greater(test.Report.LongestMs, 0);
+            Assert.GreaterOrEqual(test.Report.LongestMs, test.Report.TypicalMs);
+        }
+
+        [Test]
+        public void TestEndsWhenThePhoneLeavesOrItIsStopped()
+        {
+            m_Adb.Plug("A", "A");
+            Start();
+            Uses("A");
+            var route = m_Link.Routes[0];
+            using var broken = new LinkTest(new AdbClient(m_Adb.Port), route, 10_000_000, 60, 60);
+            using var stopped = new LinkTest(new AdbClient(m_Adb.Port), route, 10_000_000, 60, 60);
+            Eventually(() => broken.Progress.StartsWith("Watching") && stopped.Progress.StartsWith("Watching"), "Expected both to get to the second part", 20);
+            stopped.Dispose();
+            Eventually(() => !stopped.IsRunning, "Expected it to stop at once", 2);
+            Assert.IsNull(stopped.Error);
+            m_Adb.Dispose();
+            Eventually(() => !broken.IsRunning, "Expected it to notice", 7);
+            Assert.IsNotNull(broken.Error);
+            Assert.IsNull(broken.Report);
+        }
+
+        [Test]
+        public void TestSaysWhatToDo()
+        {
+            var report = new LinkReport { Megabits = 230, VideoMegabits = 40 };
+            Assert.IsTrue(report.IsGood);
+            report.Stalls = 2;
+            Assert.IsFalse(report.IsGood);
+            StringAssert.Contains("stood still", report.Verdict);
+            report.Megabits = 50;
+            StringAssert.Contains("Too slow", report.Verdict);
+        }
+
         /// <summary>Knows just the requests that the editor makes.</summary>
         sealed class FakeAdb : IDisposable
         {
@@ -596,6 +657,13 @@ namespace Clerin.UnityRemote.Tests
                             m_Trackers.Remove(stream);
                         return;
                     }
+                    if (request == "host:reconnect-offline")
+                    {
+                        Change(() => m_Lines.ForEach(l => l.State = l.State == "offline" ? "device" : l.State));
+                        Okay(stream);
+                        Text(stream, "reconnecting");
+                        return;
+                    }
                     if (request.StartsWith("host:mdns") || request.StartsWith("host:connect:") || request.StartsWith("host:disconnect:"))
                     {
                         Interlocked.Increment(ref NetworkRequests);
@@ -630,6 +698,12 @@ namespace Clerin.UnityRemote.Tests
                     request = Request(stream);
                     while (line.Silent && !m_Stopped)
                         Thread.Sleep(20);
+                    if (request.StartsWith("exec:cat") || request.StartsWith("exec:head"))
+                    {
+                        Okay(stream);
+                        Swallow(stream, request);
+                        return;
+                    }
                     lock (m_Lines)
                     {
                         Okay(stream);
@@ -660,6 +734,23 @@ namespace Clerin.UnityRemote.Tests
                 catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
                 {
                 }
+            }
+
+            /// <summary>The phone's head and cat, as the test of the connection uses them.</summary>
+            static void Swallow(Stream stream, string request)
+            {
+                var left = request.StartsWith("exec:head") ? long.Parse(request.Split(' ')[2]) : long.MaxValue;
+                var data = new byte[64 * 1024];
+                while (left > 0)
+                {
+                    var n = stream.Read(data, 0, (int)Math.Min(left, data.Length));
+                    if (n <= 0)
+                        return;
+                    left -= n;
+                    if (request == "exec:cat")
+                        stream.Write(data, 0, n);
+                }
+                stream.Write(Encoding.ASCII.GetBytes("done\n"));
             }
 
             public void Dispose()

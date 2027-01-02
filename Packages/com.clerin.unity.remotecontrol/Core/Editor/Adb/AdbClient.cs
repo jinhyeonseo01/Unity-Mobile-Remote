@@ -201,11 +201,25 @@ namespace Clerin.UnityRemote
 
         public string Shell(string serial, string command, int timeoutMs = 5000)
         {
-            using var client = OpenDevice(serial, timeoutMs);
-            var stream = client.GetStream();
-            Request(stream, "exec:" + command);
-            using var reader = new StreamReader(stream, Encoding.UTF8);
+            using var client = OpenShell(serial, command, timeoutMs);
+            using var reader = new StreamReader(client.GetStream(), Encoding.UTF8);
             return reader.ReadToEnd();
+        }
+
+        /// <summary>Starts a command on the phone; its input and output are the connection.</summary>
+        public TcpClient OpenShell(string serial, string command, int timeoutMs)
+        {
+            var client = OpenDevice(serial, timeoutMs);
+            try
+            {
+                Request(client.GetStream(), "exec:" + command);
+                return client;
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
         }
 
         TcpClient OpenDevice(string serial, int timeoutMs)

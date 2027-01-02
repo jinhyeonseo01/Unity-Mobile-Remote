@@ -59,6 +59,15 @@ namespace Clerin.UnityRemote
             m_Wake.Set();
         }
 
+        /// <summary>Looks for the phones now, whatever came out of it the last time.</summary>
+        public void RefreshDevices()
+        {
+            foreach (var phone in m_Phones)
+                if (Status(phone) != WifiStatus.Connected)
+                    m_Status.TryRemove(phone, out _);
+            m_Wake.Set();
+        }
+
         void Run()
         {
             while (true)

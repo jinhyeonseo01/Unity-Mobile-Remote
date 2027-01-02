@@ -48,6 +48,11 @@ From then on, just open the app on the phone and press Play. If you unplug the c
 
 With several phones, choose one under **Phone** in the window; the list appears only when there is a choice. The editor remembers it, and a phone you are playing on stays in use when another one is connected. A phone that is on the cable and on [Wi-Fi](#over-wi-fi-experimental) at the same time is listed once: it uses the cable, and changes to Wi-Fi when you unplug it. Only phones that answer are listed, so one that left the Wi-Fi disappears within about 10 seconds.
 
+Two buttons in the window help with the connection:
+
+- **Refresh devices** looks for all phones again at once, over USB and Wi-Fi. A phone you are playing on stays connected. The editor also looks by itself every few seconds.
+- **Performance test** measures for about 15 seconds how fast the connection is and whether it stands still at times, and says whether that is enough for the chosen video. It is available while the game is not playing and stores nothing on the phone.
+
 If two Unity editors are open, the one that connected first keeps the phone. The other one says which project uses it and gets the phone when that editor is closed, or at once with **Use the phone here**.
 
 To close the app while the game plays, press back three times quickly. The phone shows a notice after the second press, and the game goes on in the editor. Going to the home screen instead pauses the game until you return or resume it in the editor.
@@ -193,9 +198,11 @@ Measured with the same phone and PC and the Remote Demo, over good 5 GHz Wi-Fi (
 | *Connect a phone by USB* does not go away | Check USB debugging, the cable (some only charge) and the phone's USB mode (file transfer) |
 | *Allow USB debugging* | Confirm the message on the phone |
 | A second phone is missing under **Phone** | Confirm the **Allow USB debugging** message on it. The window says when a phone waits for that |
+| A phone does not appear | Press **Refresh devices**. If that does not help, unplug the cable and plug it in again |
 | Installing fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | A copy of the app with a different signature is installed. Remove Mobile Remote for Unity from the phone and install again |
 | The picture stops and the phone says that another tab covers the game | Bring the Simulator or Game tab to the front. Unity does not draw a covered tab |
 | The picture stutters | Check the phone's power saving and refresh rate, and the game's own fps. If only *Sharp* or *Ultra* stutters, use *Balanced* |
+| You are not sure whether the cable or the Wi-Fi is the problem | Stop the game and press **Performance test** |
 | No sound on the phone | Turn up the phone's media volume and check **Play sound on**. Sound from FMOD Studio and Wwise stays on the PC (see below) |
 | No sound on the PC | The phone plays it. Set **Play sound on** to *Phone And Computer* or *Computer* |
 | Touches do nothing | Check whether the game uses `Input.touches` (see below) |

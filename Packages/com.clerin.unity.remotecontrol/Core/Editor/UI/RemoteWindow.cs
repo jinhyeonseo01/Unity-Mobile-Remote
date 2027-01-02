@@ -19,16 +19,18 @@ namespace Clerin.UnityRemote
         const double k_StatsSeconds = 5;
         /// <summary>Fewer say little: the first frames of a stream are slow.</summary>
         const int k_EnoughFrames = 30;
+        /// <summary>Most answers come sooner; this is long enough to see that the button did something.</summary>
+        const double k_RefreshSeconds = 1.5;
 
-        Label m_Title, m_Detail, m_Waiting, m_Stats, m_VideoSummary, m_Facts, m_WifiNote;
+        Label m_Title, m_Detail, m_Waiting, m_Stats, m_VideoSummary, m_Facts, m_WifiNote, m_TestResult;
         Toggle m_Wifi;
         PopupField<string> m_Phones;
         IReadOnlyList<Phone> m_ShownPhones;
         Foldout m_Environment;
         VisualElement m_Problems, m_Custom;
-        Button m_Action, m_WifiHelp;
+        Button m_Action, m_WifiHelp, m_RefreshDevices, m_Test;
         string m_ShownProblems;
-        double m_NextCheck, m_NextStats;
+        double m_NextCheck, m_NextStats, m_RefreshedUntil;
 
         [MenuItem("Window/Mobile Remote")]
         public static void Open()
@@ -69,6 +71,7 @@ namespace Clerin.UnityRemote
             m_Phones.RegisterValueChangedCallback(e => RemoteHost.ChoosePhone(e.newValue));
             root.Add(m_Phones);
             root.Add(m_Action);
+            AddConnection(root);
             AddWifi(root);
             root.Add(m_Stats);
             AddEnvironment(root);
@@ -88,6 +91,53 @@ namespace Clerin.UnityRemote
                 RemoteSettings.MatchQuality, v => RemoteSettings.MatchQuality = v));
             root.schedule.Execute(Refresh).Every(250);
             Refresh();
+        }
+
+        void AddConnection(VisualElement root)
+        {
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 6 } };
+            m_RefreshDevices = new Button(() =>
+            {
+                m_RefreshedUntil = EditorApplication.timeSinceStartup + k_RefreshSeconds;
+                RemoteHost.RefreshDevices();
+                Refresh();
+            })
+            {
+                tooltip = "Looks for all phones again now, over USB and Wi-Fi. A phone that is in use stays connected. Otherwise this happens by itself every few seconds.",
+                style = { flexGrow = 1, flexBasis = 0, marginLeft = 0, marginRight = 3 },
+            };
+            m_Test = new Button(() =>
+            {
+                if (RemoteHost.Test is { IsRunning: true })
+                    RemoteHost.StopTest();
+                else
+                    RemoteHost.StartTest();
+                Refresh();
+            })
+            {
+                tooltip = "Measures for about 15 seconds how fast the connection is and whether it stands still at times, while it carries " +
+                    "as much as the chosen video. Not while the game plays. Stores nothing on the phone.",
+                style = { flexGrow = 1, flexBasis = 0, marginLeft = 3, marginRight = 0 },
+            };
+            row.Add(m_RefreshDevices);
+            row.Add(m_Test);
+            root.Add(row);
+            m_TestResult = new Label { style = { marginTop = 4, whiteSpace = WhiteSpace.Normal } };
+            root.Add(m_TestResult);
+        }
+
+        void RefreshConnection(PhoneLink link)
+        {
+            var refreshing = EditorApplication.timeSinceStartup < m_RefreshedUntil;
+            m_RefreshDevices.text = refreshing ? "Refreshing…" : "Refresh devices";
+            // Also with a phone: there can be another one.
+            m_RefreshDevices.SetEnabled(!refreshing && link?.Status != PhoneStatus.AdbMissing);
+            var test = RemoteHost.Test;
+            m_Test.text = test is { IsRunning: true } ? "Stop test" : "Performance test";
+            var reachable = link?.Status is PhoneStatus.Ready or PhoneStatus.AppMissing;
+            m_Test.SetEnabled(test is { IsRunning: true } || reachable && !EditorApplication.isPlayingOrWillChangePlaymode && !RemoteHost.Installing);
+            m_TestResult.text = test == null ? "" : test.IsRunning ? test.Progress : test.Report is { } report ? $"{report.Numbers}\n{report.Verdict}" : test.Error;
+            m_TestResult.style.display = string.IsNullOrEmpty(m_TestResult.text) ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         void AddWifi(VisualElement root)
@@ -308,6 +358,7 @@ namespace Clerin.UnityRemote
             m_Action.style.display = action == null ? DisplayStyle.None : DisplayStyle.Flex;
 
             RefreshPhones(phone);
+            RefreshConnection(phone);
             RefreshWifi(phone);
             RefreshVideoSettings();
             if (EditorApplication.timeSinceStartup >= m_NextCheck)

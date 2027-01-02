@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Clerin.UnityRemote.PlayMode;
 using Unity.Multiplayer.PlayMode;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
@@ -37,6 +36,8 @@ namespace Clerin.UnityRemote
         static Task s_Install;
         static volatile string s_InstallError;
         static readonly PlayInput s_Input = new PlayInput();
+        static PlayWatch s_Play;
+        static LinkTest s_Test;
 
         // Exists as long as the connection. Changed by the connections' threads, under the lock.
         static readonly object s_SessionLock = new object();
@@ -44,6 +45,7 @@ namespace Clerin.UnityRemote
 
         // Exist as long as the game plays; the streams only with a phone.
         static GameFrames s_Frames;
+        static FrameEnd s_FrameEnd;
         static volatile VideoStream s_Video;
         static volatile SoundStream s_Sound;
 
@@ -54,7 +56,7 @@ namespace Clerin.UnityRemote
                 return;
             AssemblyReloadEvents.beforeAssemblyReload += () => Stop(false);
             EditorApplication.quitting += () => Stop(true);
-            EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            EditorApplication.playModeStateChanged += _ => FollowPlay();
             EditorApplication.update += Update;
             EditorApplication.delayCall += Start;
         }
@@ -87,6 +89,9 @@ namespace Clerin.UnityRemote
 
         /// <summary>Why the app could not be installed the last time, or null.</summary>
         public static string InstallError => s_InstallError;
+
+        /// <summary>The last test of the connection, running or done, or null.</summary>
+        public static LinkTest Test => s_Test;
 
         /// <summary>How fast the game itself renders; 0 when unknown.</summary>
         public static float GameFps => s_Frames?.Fps ?? 0;
@@ -134,7 +139,8 @@ namespace Clerin.UnityRemote
                     s_Wifi = new WifiLink(adb, () => phone.Routes, RemoteSettings.WifiPhones);
             }
             s_Heartbeat = new Heartbeat(() => s_Session);
-            OnPlayModeChanged(EditorApplication.isPlaying ? PlayModeStateChange.EnteredPlayMode : PlayModeStateChange.EnteredEditMode);
+            s_Play = new PlayWatch(BeginPlay, EndPlay, PhoneView.Restore);
+            FollowPlay();
         }
 
         /// <summary>Installs or updates the app on the phone in the background and opens it.</summary>
@@ -158,9 +164,36 @@ namespace Clerin.UnityRemote
             });
         }
 
+        /// <summary>Looks for phones again now.</summary>
+        public static void RefreshDevices()
+        {
+            if (s_Phone is { } phone)
+                Task.Run(phone.RefreshDevices);
+            s_Wifi?.RefreshDevices();
+        }
+
+        /// <summary>Measures whether the way to the phone is good enough for the chosen video. Not while a game plays on it.</summary>
+        public static void StartTest()
+        {
+            StopTest();
+            if (s_Frames != null)
+                return;
+            var video = RemoteSettings.VideoFor(Device);
+            // Without the app nobody knows the display; this is a large one.
+            var size = video.EncodeSize(Device?.Width ?? 1440, Device?.Height ?? 3120);
+            s_Test = s_Phone?.StartTest(video.MaxBitrate(size), video.Fps);
+        }
+
+        public static void StopTest()
+        {
+            s_Test?.Dispose();
+            s_Test = null;
+        }
+
         /// <summary>Plays on another phone from now on, and prefers it in the future.</summary>
         public static void ChoosePhone(string id)
         {
+            StopTest();
             RemoteSettings.Phone = id;
             s_InstallError = null;
             s_Phone?.Choose(id);
@@ -175,7 +208,9 @@ namespace Clerin.UnityRemote
 
         static void Stop(bool closeTunnel)
         {
-            EndPlay();
+            s_Play?.End();
+            s_Play = null;
+            StopTest();
             s_Heartbeat?.Dispose();
             s_Heartbeat = null;
             s_Server?.Dispose();
@@ -281,39 +316,23 @@ namespace Clerin.UnityRemote
 
         // ---- main thread ----
 
-        static void OnPlayModeChanged(PlayModeStateChange change)
-        {
-            switch (change)
-            {
-                case PlayModeStateChange.EnteredPlayMode:
-                    BeginPlay();
-                    break;
-                case PlayModeStateChange.ExitingPlayMode:
-                    EndPlay();
-                    break;
-                case PlayModeStateChange.EnteredEditMode:
-                    PhoneView.Restore();
-                    break;
-            }
-        }
+        static void FollowPlay() => s_Play?.Update(EditorApplication.isPlaying, EditorApplication.isPlayingOrWillChangePlaymode);
 
         static void BeginPlay()
         {
-            // Started already when this follows a script reload.
-            if (s_Frames != null || s_Server == null)
-                return;
+            // It would take the picture's place on the way to the phone.
+            StopTest();
             s_Frames = new GameFrames();
             AppSwitch.Reset();
-            FrameHook.FrameRendered += OnFrameRendered;
-            FrameHook.Install();
+            s_FrameEnd = new FrameEnd(OnFrameRendered);
             // Unity's Android tools may have removed the phone's tunnel meanwhile.
             s_Phone?.Check();
         }
 
         static void EndPlay()
         {
-            FrameHook.FrameRendered -= OnFrameRendered;
-            FrameHook.Uninstall();
+            s_FrameEnd?.Dispose();
+            s_FrameEnd = null;
             s_Frames = null;
             AppSwitch.Reset();
             s_Input.End(s_Session);
@@ -339,6 +358,7 @@ namespace Clerin.UnityRemote
         static void Update()
         {
             s_Heartbeat?.EditorUpdated();
+            FollowPlay();
             var session = s_Session;
             var step = s_Frames?.TakeStep() ?? false;
             session?.Report(CurrentState(), s_Input.SensorRequest);

@@ -40,7 +40,7 @@ namespace Clerin.UnityRemote
             for (var i = 0; i < k_Blocks; i++)
                 m_Blocks[i] = new Block();
             m_Rate = AudioSettings.outputSampleRate;
-            SoundTap.Played += Add;
+            EditorSoundTap.Played += Add;
             new Thread(Send) { IsBackground = true, Name = "Mobile Remote sound" }.Start();
         }
 
@@ -57,8 +57,8 @@ namespace Clerin.UnityRemote
         public void Update(bool mute)
         {
             m_Rate = AudioSettings.outputSampleRate;
-            SoundTap.Mute = mute;
-            SoundTap.Follow();
+            EditorSoundTap.Mute = mute;
+            EditorSoundTap.Follow();
         }
 
         void Add(float[] samples, int channels)
@@ -110,9 +110,9 @@ namespace Clerin.UnityRemote
         public void Dispose()
         {
             m_Stopped = true;
-            SoundTap.Played -= Add;
-            SoundTap.Mute = false;
-            SoundTap.Remove();
+            EditorSoundTap.Played -= Add;
+            EditorSoundTap.Mute = false;
+            EditorSoundTap.Remove();
             m_Connection.Dispose();
             m_Wake.Set();
         }

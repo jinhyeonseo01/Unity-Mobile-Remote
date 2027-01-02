@@ -33,6 +33,8 @@ The folders in `Core/Editor`:
 | | `RemoteServer`, `Connection` | Accepting sockets and greeting; reading and writing whole messages |
 | | `PhoneSession` | Everything belonging to one connection: phone details, clock, time of the last answer, video and sound sockets. Thrown away as a whole when the connection ends |
 | | `Heartbeat` | Checks the connection. Runs apart from the main thread |
+| | `PlayWatch` | Tells when a game starts and ends. See "Start and end of a game" below |
+| | `FrameEnd` | Tells when a frame is completely drawn, for one Play |
 | | `GameFrames` | Game speed, being covered, and single steps while paused, for one Play |
 | | `EditorClock`, `ClockSync` | The editor's time and the difference to the phone's clock, taken from the fastest of the last 32 round trips |
 | | `AppSwitch` | Pauses the game and sends `OnApplicationPause` and `focusChanged` when the user leaves the app |
@@ -57,6 +59,7 @@ The folders in `Core/Editor`:
 | | `PhoneList` | Turns the lines (connections) of adb's list into phones and chooses the one to use |
 | | `WifiLink` | Finds the phones the user enabled on the network and connects them through adb |
 | | `PhoneLink` | Checks that phones answer and keeps a tunnel open only on the one in use |
+| | `LinkTest` | Measures the way to the phone with plain shell commands over adb, so the app is not involved |
 | | `OtherEditor` | Asks another Unity editor on this PC whether it has the phone, and takes the phone from it |
 | | `AppFile` | Decides which app to install: the one built here if there is one, otherwise the one from the newest GitHub release |
 | `UI` | `RemoteWindow`, `RemoteToolbar`, `EnvironmentChecks` | Window, toolbar button, checks of the environment |
@@ -69,13 +72,21 @@ State with the same lifetime lives in one object. At the end the object is throw
 |---|---|
 | Until scripts are reloaded | `RemoteServer`, `PhoneLink`, `WifiLink`, `Heartbeat`, `PlayInput` |
 | One phone connection | `PhoneSession` |
-| One Play | `GameFrames`, `RemoteInput` |
+| One Play | `FrameEnd`, `GameFrames`, `RemoteInput` |
 | While connected during Play | `VideoStream`, `SoundStream` |
 | While the video size and settings stay the same | `VideoPipeline` |
 
 Classes with static fields that outlive Play carry `[NoAutoStaticsCleanup]`. It keeps Unity from clearing them in projects that do not reload the domain.
 
-`Core/PlayMode` only has `FrameHook`, which tells when a frame is completely drawn, and `SoundTap`, which listens to the game's sound. They are separate because an editor-only assembly cannot contain MonoBehaviours. The `UNITY_EDITOR` condition keeps them out of game builds.
+### Start and end of a game
+
+`PlayWatch` compares `EditorApplication.isPlaying` and `isPlayingOrWillChangePlaymode` with what it knew before, on every editor update and on every play mode event. Do not tie anything to a single `PlayModeStateChange`: when the user opens a scene during Play, Unity goes straight to `EnteredEditMode` without `ExitingPlayMode` (6000.7.1f1). Whatever belongs to a game is made in `RemoteHost.BeginPlay` and thrown away in `EndPlay`; `PhoneView.Restore` follows once the editor is in Edit Mode.
+
+`Core/PlayMode` only has `EditorSoundTap`, which listens to the game's sound. It is separate because an editor-only assembly cannot contain MonoBehaviours.
+
+### Nothing in builds
+
+A game built from a project with this package contains none of it: `Core/Editor` is for the editor platform only, `Core/PlayMode` needs `UNITY_EDITOR`, and the encoder DLL is enabled for the editor only. `EditorSoundTap` sits on the game's listener only during Play and is marked as not to be saved. `BuildTests` checks the first three.
 
 ### Threads
 
@@ -137,7 +148,7 @@ While the app is not connected, the editor also checks every 3 seconds whether t
 
 ## The way of the video
 
-1. `FrameHook` reports after `WaitForEndOfFrame`, and `VideoStream.Capture` takes the final picture as a texture, UI overlays included. Only when stepping through frames while paused is the view's texture read instead.
+1. `FrameEnd` reports after `Awaitable.EndOfFrameAsync`, which needs no object in the game, and `VideoStream.Capture` takes the final picture as a texture, UI overlays included. Only when stepping through frames while paused is the view's texture read instead.
 2. The picture is scaled to the size to send and handed to the DLL on the render thread. The DLL copies it within the GPU through shared textures (4). The raw picture never goes through the CPU.
 3. The DLL converts BGRA to NV12 on its own D3D11 device and feeds a Media Foundation hardware encoder, in low-latency mode, without B-frames, and with key frames only on request.
 4. The sending thread sends the packets. The app answers with `VIDEO_RECEIVED` as soon as one arrives.
@@ -149,7 +160,7 @@ When the resolution or settings change, a new `VideoPipeline` is created and eve
 
 ## The way of the sound
 
-1. `SoundTap` sits on the game's `AudioListener` and receives the final sound in `OnAudioFilterRead`, after the mixer and with the listener's volume applied. The editor's Mute Audio makes no difference. When the sound should only play on the phone, it is zeroed after reading to keep the PC silent.
+1. `EditorSoundTap` sits on the game's `AudioListener` and receives the final sound in `OnAudioFilterRead`, after the mixer and with the listener's volume applied. The editor's Mute Audio makes no difference. Effects run in the order of the components, so it moves to the end when one is added later. When the sound should only play on the phone, it is zeroed after reading to keep the PC silent.
 2. `SoundStream` converts it to 16-bit stereo and sends it. More channels are mixed down.
 3. The app's `SoundBuffer` stores enough for 10 ms to remain just before the next block arrives. Each time it runs out, it adds 5 ms (up to 60 ms). As the clocks of PC and phone differ slightly, it changes the playback speed by up to 0.3% to hold that amount.
 4. `SoundPlayer` plays through `AudioTrack` in low-latency mode and tells the editor when the sound really leaves the speaker.

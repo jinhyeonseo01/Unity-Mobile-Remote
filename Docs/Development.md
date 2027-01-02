@@ -7,7 +7,7 @@
 ```
 Packages/com.clerin.unity.remotecontrol/
   Core/Editor/      Package code
-  Core/PlayMode/    Small MonoBehaviours that report frames and sound
+  Core/PlayMode/    The component that listens to the game's sound
   Core/Plugins/     The built encoder DLL
   Core/Tests/       Editor tests
   Companion~/       An app you built yourself (UnityRemote.apk, not in git)

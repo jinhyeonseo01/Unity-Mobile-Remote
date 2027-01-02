@@ -112,6 +112,28 @@ namespace Clerin.UnityRemote
         /// <summary>Looks at the phones now rather than in a few seconds.</summary>
         public void Check() => m_Wake.Set();
 
+        /// <summary>
+        /// Looks for phones again as if the editor had just started, also for those that adb gave up on, and for the
+        /// app. Blocks; call off the main thread.
+        /// </summary>
+        public void RefreshDevices()
+        {
+            try
+            {
+                m_Adb.Ask("host:reconnect-offline", k_AnswerMs);
+            }
+            catch (Exception e) when (e is IOException or SocketException)
+            {
+                // The thread that tracks the list starts adb again.
+            }
+            RefreshApp();
+            Check();
+        }
+
+        /// <summary>Starts to measure the way to the current phone. Null without one.</summary>
+        /// <param name="bitrate">What the video needs, in bits per second.</param>
+        public LinkTest StartTest(int bitrate, int fps) => m_Route is { } route ? new LinkTest(m_Adb, route, bitrate, fps) : null;
+
         void Track()
         {
             while (!m_Stop.IsSet)
