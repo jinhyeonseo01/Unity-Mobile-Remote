@@ -87,3 +87,6 @@ ProfilerCaptures/
 # Copies of the package samples, imported through the Package Manager
 /Assets/Samples/
 /Assets/Samples.meta
+
+# Written by the Package Manager of this editor (package trust), encoded
+/ProjectSettings/PackageManager.policy
