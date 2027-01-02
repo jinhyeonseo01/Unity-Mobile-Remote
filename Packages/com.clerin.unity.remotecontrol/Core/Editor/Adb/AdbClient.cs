@@ -175,24 +175,31 @@ namespace Clerin.UnityRemote
             Expect(stream);
         }
 
-        /// <summary>The port on this computer that the tunnel leads to, or 0 without one.</summary>
-        public int FindReverse(string serial, string deviceSocket)
+        /// <summary>The host port (0 without a tunnel) and the connection that carries it, when recognized.</summary>
+        public (int Port, bool? IsWireless) FindReverse(string serial, string deviceSocket)
         {
             using var client = OpenDevice(serial, 1000);
             Request(client.GetStream(), "reverse:list-forward");
             foreach (var line in ReadText(client.GetStream()).Split('\n'))
             {
-                var fields = line.Split(' ');
+                var fields = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
                 if (fields.Length == 3 && fields[1] == deviceSocket && fields[2].StartsWith("tcp:") && int.TryParse(fields[2].Substring(4), out var port))
-                    return port;
+                {
+                    // adbd lists the same tunnels over USB and Wi-Fi. The first field names the transport on the phone.
+                    if (fields[0] == "UsbFfs")
+                        return (port, false);
+                    if (fields[0].StartsWith("host-", StringComparison.Ordinal))
+                        return (port, true);
+                    return (port, null);
+                }
             }
-            return 0;
+            return default;
         }
 
         /// <summary>Leaves the tunnel alone when it meanwhile leads to another editor.</summary>
         public void RemoveReverse(string serial, string deviceSocket, int hostPort)
         {
-            if (FindReverse(serial, deviceSocket) != hostPort)
+            if (FindReverse(serial, deviceSocket).Port != hostPort)
                 return;
             using var client = OpenDevice(serial, 1000);
             Request(client.GetStream(), "reverse:killforward:" + deviceSocket);

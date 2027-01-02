@@ -21,7 +21,8 @@ namespace Clerin.UnityRemote.Tests
 
         readonly TcpListener m_Listener = new TcpListener(IPAddress.Loopback, 0);
         readonly List<Line> m_Lines = new List<Line>();
-        readonly Dictionary<string, int> m_Tunnels = new Dictionary<string, int>();
+        // All connections to a phone see the same list, but only one carries each tunnel.
+        readonly Dictionary<string, (string Serial, int Port)> m_Tunnels = new Dictionary<string, (string, int)>();
         readonly List<TcpClient> m_Clients = new List<TcpClient>();
         readonly List<Stream> m_Trackers = new List<Stream>();
         readonly List<string> m_Announced = new List<string>();
@@ -67,7 +68,9 @@ namespace Clerin.UnityRemote.Tests
         public void Unplug(string serial) => Change(() =>
         {
             // Like adbd, which closes the tunnels of a connection that ends.
-            m_Tunnels.Remove(m_Lines.Find(l => l.Serial == serial).Phone);
+            var phone = m_Lines.Find(l => l.Serial == serial).Phone;
+            if (TunnelSerial(phone) == serial)
+                m_Tunnels.Remove(phone);
             m_Lines.RemoveAll(l => l.Serial == serial);
         });
 
@@ -80,13 +83,19 @@ namespace Clerin.UnityRemote.Tests
         public int Tunnel(string phone)
         {
             lock (m_Lines)
-                return m_Tunnels.TryGetValue(phone, out var port) ? port : 0;
+                return m_Tunnels.TryGetValue(phone, out var tunnel) ? tunnel.Port : 0;
         }
 
-        public void SetTunnel(string phone, int port)
+        public string TunnelSerial(string phone)
         {
             lock (m_Lines)
-                m_Tunnels[phone] = port;
+                return m_Tunnels.TryGetValue(phone, out var tunnel) ? tunnel.Serial : null;
+        }
+
+        public void SetTunnel(string phone, int port, string serial = null)
+        {
+            lock (m_Lines)
+                m_Tunnels[phone] = (serial ?? phone, port);
         }
 
         void Change(Action change)
@@ -211,7 +220,7 @@ namespace Clerin.UnityRemote.Tests
                     Okay(stream);
                     if (request.StartsWith("reverse:forward:"))
                     {
-                        m_Tunnels[line.Phone] = int.Parse(request.Substring(request.LastIndexOf(':') + 1));
+                        SetTunnel(line.Phone, int.Parse(request.Substring(request.LastIndexOf(':') + 1)), line.Serial);
                         Okay(stream);
                     }
                     else if (request.StartsWith("reverse:killforward:"))
@@ -220,7 +229,11 @@ namespace Clerin.UnityRemote.Tests
                         Okay(stream);
                     }
                     else if (request == "reverse:list-forward")
-                        Text(stream, m_Tunnels.TryGetValue(line.Phone, out var port) ? $"UsbFfs {Wire.DeviceSocket} tcp:{port}\n" : "");
+                    {
+                        var serial = TunnelSerial(line.Phone);
+                        var transport = serial == line.Phone ? "UsbFfs" : "host-25";
+                        Text(stream, serial == null ? "" : $"{transport} {Wire.DeviceSocket} tcp:{Tunnel(line.Phone)}\n");
+                    }
                     else if (request.Contains("ro.serialno"))
                         stream.Write(Encoding.ASCII.GetBytes(line.Phone + "\n"));
                     else if (request.Contains("ro.build.version.sdk"))

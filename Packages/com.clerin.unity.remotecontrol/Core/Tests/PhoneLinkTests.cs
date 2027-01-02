@@ -222,8 +222,36 @@ namespace Clerin.UnityRemote.Tests
             Shows("A");
             m_Adb.Unplug("A");
             Uses("A", true);
+            Assert.AreEqual(FakeAdb.NetworkName("A"), m_Adb.TunnelSerial("A"));
+            m_InUse = true;
             m_Adb.Plug("A", "A");
             Uses("A");
+            Assert.AreEqual("A", m_Adb.TunnelSerial("A"), "The video must follow the cable even when the port stayed the same");
+        }
+
+        [Test]
+        public void ReloadMovesAnExistingWifiTunnelAndItsSessionToTheCable()
+        {
+            m_Adb.Plug("A", "A");
+            m_Adb.Plug(k_Wifi, "A");
+            m_Adb.SetTunnel("A", k_Port, k_Wifi);
+            m_InUse = true;
+            Start(current: "A");
+            Uses("A");
+            Assert.AreEqual("A", m_Adb.TunnelSerial("A"));
+            Eventually(() => m_Moves == 1, "The existing session must reconnect through the cable");
+        }
+
+        [Test]
+        public void IdlePhoneRepairsATunnelMovedToWifiOnTheSamePort()
+        {
+            m_Adb.Plug("A", "A");
+            m_Adb.Plug(k_Wifi, "A");
+            Start();
+            Uses("A");
+            m_Adb.SetTunnel("A", k_Port, k_Wifi);
+            m_Link.Check();
+            Eventually(() => m_Adb.TunnelSerial("A") == "A", "Expected to restore the cable tunnel");
         }
 
         [Test]

@@ -252,7 +252,7 @@ namespace Clerin.UnityRemote
                     CloseTunnel(old);
                     m_OtherPort = 0;
                 }
-                OpenTunnel(next.Route);
+                var rerouted = OpenTunnel(next.Route);
                 lock (m_Lock)
                 {
                     m_Route = next.Route;
@@ -262,8 +262,8 @@ namespace Clerin.UnityRemote
                     SetApp(app);
                     Error = null;
                 }
-                // A phone that was only away for a moment may be connected again already, and rightly so.
-                if (!samePhone || old != null)
+                // A returning app may already be connected. Rebinding a listener does not move its open sockets.
+                if (!samePhone || old != null || rerouted)
                     m_Moved();
             }
             catch (Exception e) when (e is IOException or SocketException)
@@ -290,27 +290,31 @@ namespace Clerin.UnityRemote
         }
 
         /// <summary>Lets the app on the phone reach this editor, unless another one has the phone.</summary>
-        void OpenTunnel(PhoneRoute route)
+        /// <returns>True if this editor's existing tunnel changed connections.</returns>
+        bool OpenTunnel(PhoneRoute route)
         {
             var take = m_TakeNow;
             m_TakeNow = false;
-            var port = m_Adb.FindReverse(route.Serial, Wire.DeviceSocket);
-            if (port != m_HostPort)
+            var (port, wireless) = m_Adb.FindReverse(route.Serial, Wire.DeviceSocket);
+            // For an unfamiliar transport name, bind once on selection, not on every idle check.
+            var reroute = port == m_HostPort && (wireless.HasValue ? wireless.Value != route.IsWireless : route != m_Route);
+            if (port != m_HostPort || reroute)
             {
-                if (!take && IsTaken(port))
+                if (!reroute && !take && IsTaken(port))
                 {
                     SetStatus();
-                    return;
+                    return false;
                 }
                 m_Adb.Reverse(route.Serial, Wire.DeviceSocket, m_HostPort);
                 route.MayHaveTunnel = true;
                 // Only now, so that the app comes here when it loses the other editor.
-                if (take && port != 0)
+                if (!reroute && take && port != 0)
                     OtherEditor.TakePhone(port);
             }
             m_OtherPort = 0;
             OtherProject = null;
             SetStatus();
+            return reroute;
         }
 
         /// <summary>Whether another editor has the phone, or had it a moment ago and will come back.</summary>
