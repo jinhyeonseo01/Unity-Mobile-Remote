@@ -44,6 +44,12 @@ namespace Clerin.UnityRemote
             }
         }
 
+        /// <summary>
+        /// Whether the Game or Simulator view is the window in use. Application.isFocused does not tell, because the
+        /// Simulator sets it and never takes it back (6000.7.1f1).
+        /// </summary>
+        public static bool GameHasFocus => s_View == null ? Application.isFocused : s_View.IsInstanceOfType(EditorWindow.focusedWindow);
+
         /// <summary>The selected entry of the Game view's resolution menu, or -1 when unknown.</summary>
         public static int SelectedSize
         {

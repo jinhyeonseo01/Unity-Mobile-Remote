@@ -181,7 +181,7 @@ Sound that bypasses the `AudioListener` (FMOD Studio, Wwise, sources without a m
 - Input is delivered in `InputSystem.onBeforeUpdate`, so a received touch takes effect in that very frame.
 - A short tap that goes down and up between two frames is spread over two frames. If the game stood still for more than 1 second, the touches of that time are not replayed; only the current state of the fingers is applied.
 - When the connection is lost, all fingers are lifted.
-- The editor has no focus while you touch the phone. A temporary copy of the input settings lets the game receive input regardless of focus. The project's settings file is not changed.
+- The editor has no focus while you touch the phone. A temporary copy of the input settings lets the game receive input regardless of focus. The project's settings file is not changed. The Input System then no longer switches the PC's own mouse, pen, touchscreen and keyboard off without focus, so `PcInput` does, while another window than the game's is in use. It switches on again only what it switched off itself. Marking their events as handled is not enough: that holds back input actions but not the state of the device. `Application.isFocused` is not used, because it stays true after a click on another window when the game runs in the Simulator.
 - Only the sensors that the game enabled are requested.
 
 ## Matching the screen
@@ -197,7 +197,7 @@ Check these first when upgrading Unity.
 | Location | What it uses | If it is gone |
 |---|---|---|
 | `View/SimulatorView.cs` | The Device Simulator's device selection, rotation, language and network | The Game view is used and the window says why |
-| `View/EditorInternals.cs` | The Game view's selected resolution, quality levels per platform, the view's render texture | The resolution is not restored, the quality is not changed, single steps while paused do not appear on the phone |
+| `View/EditorInternals.cs` | The Game view's selected resolution, quality levels per platform, the view's render texture, the common type of both views | The resolution is not restored, the quality is not changed, single steps while paused do not appear on the phone, clicks in other windows may reach a game in the Simulator |
 | `Input/GameTextField.cs` | The list of UI Toolkit panels, character validation of `TMP_InputField` | The keyboard does not open for some fields, or characters are not validated |
 
 ## Known Unity bug

@@ -26,6 +26,7 @@ namespace Clerin.UnityRemote
         readonly InputSettings m_SessionSettings;
         readonly bool m_UserRunInBackground;
         readonly Touchscreen m_Touchscreen;
+        readonly PcInput m_Pc;
         readonly Func<long, double> m_EventTime;
         Keyboard m_Keyboard;
         bool m_KeyDown;
@@ -55,12 +56,11 @@ namespace Clerin.UnityRemote
             m_UserRunInBackground = Application.runInBackground;
             Application.runInBackground = true;
 
+            m_Pc = new PcInput();
             m_Touchscreen = Add<Touchscreen>();
             Sensors = new RemoteSensors(sensors, choices);
 
-            InputSystem.onEvent += OnEvent;
             InputSystem.onBeforeUpdate += OnBeforeUpdate;
-            Application.focusChanged += OnFocusChanged;
         }
 
         static InputSettings Copy(InputSettings source)
@@ -100,23 +100,6 @@ namespace Clerin.UnityRemote
 
         /// <summary>Call when a frame was rendered; Screen is only reliable inside the player loop.</summary>
         public void FrameRendered() => m_ScreenSize = new Vector2(Screen.width, Screen.height);
-
-        // Keeps the usual rule for the PC's own mouse and keyboard: they reach the game only with Game view focus.
-        void OnEvent(InputEventPtr eventPtr, InputDevice device)
-        {
-            if (!Application.isFocused && device is Pointer or Keyboard && device != m_Touchscreen && device != m_Keyboard && !device.remote)
-                eventPtr.handled = true;
-        }
-
-        // The release of a key held while focus moves away is ignored above, so let go of everything here.
-        static void OnFocusChanged(bool focused)
-        {
-            if (focused)
-                return;
-            foreach (var device in InputSystem.devices)
-                if (device is Mouse or Keyboard or Pen && !device.remote)
-                    InputSystem.ResetDevice(device);
-        }
 
         void OnBeforeUpdate()
         {
@@ -194,9 +177,7 @@ namespace Clerin.UnityRemote
 
         public void Dispose()
         {
-            Application.focusChanged -= OnFocusChanged;
             InputSystem.onBeforeUpdate -= OnBeforeUpdate;
-            InputSystem.onEvent -= OnEvent;
             if (m_Touchscreen.added)
                 InputSystem.RemoveDevice(m_Touchscreen);
             Sensors.Dispose();
@@ -205,6 +186,7 @@ namespace Clerin.UnityRemote
             // This also destroys the session's copy. If the game replaced the settings meanwhile, leave them alone.
             if (InputSystem.settings == m_SessionSettings)
                 InputSystem.settings = m_UserSettings;
+            m_Pc.Dispose();
             Application.runInBackground = m_UserRunInBackground;
         }
     }
