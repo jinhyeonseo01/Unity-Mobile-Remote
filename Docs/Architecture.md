@@ -135,6 +135,10 @@ While the app is not connected, the editor also checks every 3 seconds whether t
 
 `WifiLink` only connects phones with "Also use over Wi-Fi" turned on in the window. Everything after that (choosing, the tunnel, switching to and from the cable) is done by `PhoneLink` as described above.
 
+The phone lists the same reverse tunnels over USB and Wi-Fi. `PhoneLink` checks the port to identify the editor and the transport to identify the connection. If the cable returns while this editor's tunnel still uses Wi-Fi, it rebinds the tunnel and closes the old session so its open sockets reconnect over USB. For an unrecognized transport name it binds once when selecting the route.
+
+The editor uses the same route for video flow control and the wireless flag in `STATE`. On the phone, `WifiLatency` requests Android's low-latency Wi-Fi mode only while wireless video is active, the app is in the foreground and the game is playing and visible. See [Wi-Fi latency measurements](../Packages/com.clerin.unity.remotecontrol/Documentation~/WifiLatency.md).
+
 - **It connects by name.** With wireless debugging on, a phone announces itself over mDNS as `adb-<serial number>-<random>._adb-tls-connect._tcp`. The name is found with `host:mdns:services` and sent with `host:connect:<name>`; adb then looks up the current address and port. So no address is stored.
 - **A PC allowed over USB needs no pairing.** The phone uses the same list of allowed PCs for both.
 - **Dead connections are replaced.** adb keeps broken connections in its list and replies `already connected`. If it does so while the phone is not answering, the phone is disconnected and connected again.

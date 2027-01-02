@@ -106,6 +106,12 @@ class RemoteClient(private val listener: Listener) {
             link?.close()
             interrupt()
         }
+
+        /** Only the control thread waits. The main thread can still request a close without blocking. */
+        fun closeAndJoin() {
+            close()
+            joinFully()
+        }
     }
 
     private inner class Run : Thread("control") {
@@ -162,8 +168,7 @@ class RemoteClient(private val listener: Listener) {
                 }
             } finally {
                 link.close()
-                video.close()
-                video.joinFully()
+                video.closeAndJoin()
                 this.video = null
                 endSound()
                 listener.sensors(SensorRequest.NONE)
@@ -177,8 +182,7 @@ class RemoteClient(private val listener: Listener) {
 
         private fun endSound() {
             val old = sound ?: return
-            old.close()
-            old.joinFully()
+            old.closeAndJoin()
             sound = null
             listener.soundEnded()
         }

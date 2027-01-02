@@ -76,7 +76,7 @@ USB で一度も接続したことのない PC が拒否される場合は、同
 
 </details>
 
-Wi-Fi は試験的な機能で、ときどき短いカクつきが起こります。[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)もご覧ください。
+Wi-Fi は試験的な機能です。映像の転送中はアプリが自動で Wi-Fi の低遅延モードを要求しますが、短いカクつきが起こることがあります。[Wi-Fi で映像がカクつく理由（英語）](Packages/com.clerin.unity.remotecontrol/Documentation~/WifiLatency.md)と[ケーブルとの比較](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ja.md#wi-fi-で使う試験的)をご覧ください。
 
 ## 対応機能
 

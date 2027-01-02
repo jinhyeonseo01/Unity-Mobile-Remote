@@ -87,6 +87,9 @@ namespace Clerin.UnityRemote.Tests
             var state = new WireWriter().State(new GameState(RemotePlayState.Playing,
                 RemoteOrientations.Portrait | RemoteOrientations.LandscapeLeft, RemoteStateFlags.ViewHidden | RemoteStateFlags.Sound, "Demo", null));
             Assert.AreEqual("010506040044656d6f0000", Payload(state));
+            var wireless = new WireWriter().State(new GameState(RemotePlayState.Playing,
+                RemoteOrientations.Portrait, RemoteStateFlags.Wireless | RemoteStateFlags.Sound, "Demo", null));
+            Assert.AreEqual("010114040044656d6f0000", Payload(wireless));
             var field = new KeyboardField
             {
                 Id = 7, Revision = 3, Type = TouchScreenKeyboardType.NumberPad, Multiline = true, Limit = 20, Text = "한a", Placeholder = "Name",

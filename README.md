@@ -76,7 +76,7 @@ Company and guest networks often keep devices apart. Use the cable there.
 
 </details>
 
-Wi-Fi is experimental: expect short stutters now and then. See [how it compares with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
+Wi-Fi is experimental. The app automatically requests low-latency Wi-Fi while streaming, but short stutters can still occur. See [why Wi-Fi can stutter](Packages/com.clerin.unity.remotecontrol/Documentation~/WifiLatency.md) and [how it compares with a cable](Packages/com.clerin.unity.remotecontrol/README.md#over-wi-fi-experimental).
 
 ## What works
 

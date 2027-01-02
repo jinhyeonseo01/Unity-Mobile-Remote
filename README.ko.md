@@ -76,7 +76,7 @@ USB로 연결한 적이 없는 PC라서 휴대폰이 거부하면, 같은 화면
 
 </details>
 
-Wi-Fi는 아직 시험용이라 가끔 짧게 끊길 수 있습니다. [유선과 비교](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)한 결과를 참고하세요.
+Wi-Fi는 아직 시험용입니다. 앱이 영상 전송 중에 자동으로 Wi-Fi 저지연 모드를 요청하지만 가끔 짧게 끊길 수 있습니다. [Wi-Fi에서 화면이 끊기는 이유(영문)](Packages/com.clerin.unity.remotecontrol/Documentation~/WifiLatency.md)와 [유선 비교 결과](Packages/com.clerin.unity.remotecontrol/Documentation~/README.ko.md#wi-fi로-쓰기시험용)를 참고하세요.
 
 ## 지원하는 기능
 

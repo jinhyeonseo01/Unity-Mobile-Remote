@@ -26,6 +26,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     private val screen = PhoneScreen(this)
     private val decoder = VideoDecoder(this) { screen.refreshPeriodNs }
     private val backPresses = BackPresses()
+    private val wifiLatency = WifiLatency.forPhone(this)
     private lateinit var settings: PhoneSettings
     private lateinit var sensors: SensorSender
     private lateinit var location: LocationSender
@@ -103,6 +104,16 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
             if (!isFinishing) client.start()
         }
         root.post(updateNotice)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        wifiLatency.update(resumed = true)
+    }
+
+    override fun onPause() {
+        wifiLatency.update(resumed = false)
+        super.onPause()
     }
 
     override fun onStop() {
@@ -229,6 +240,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     )
 
     private fun showWaiting() {
+        wifiLatency.update(game = null, streaming = false)
         keyboard.hide()
         showStatus(getString(R.string.waiting), getString(R.string.waiting_detail))
     }
@@ -283,6 +295,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun state(state: GameState) = runOnUiThread {
         screen.allowOrientations(state.orientations, state.ignoresRotationLock)
         game = state
+        wifiLatency.update(game = state)
         updateScreen()
         val name = getString(R.string.connected, state.project)
         when {
@@ -308,6 +321,7 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun videoSize(width: Int, height: Int) {
         decoder.configure(width, height)
         runOnUiThread {
+            wifiLatency.update(streaming = true)
             videoWidth = width
             videoHeight = height
             fitVideo()
@@ -317,7 +331,10 @@ class MainActivity : Activity(), RemoteClient.Listener, VideoDecoder.Events, Sur
     override fun videoFrame(frameId: Long, captureUs: Long, keyFrame: Boolean, data: ByteArray, offset: Int, size: Int) =
         decoder.decode(frameId, captureUs, keyFrame, data, offset, size)
 
-    override fun videoEnded() = decoder.stop()
+    override fun videoEnded() {
+        runOnUiThread { wifiLatency.update(streaming = false) }
+        decoder.stop()
+    }
 
     override fun sound(mixedUs: Long, sampleRate: Int, data: ByteBuffer) = sound.play(mixedUs, sampleRate, data)
 

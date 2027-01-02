@@ -160,6 +160,8 @@ Set it up once, with the cable connected. The phone needs Android 11 or newer.
 
 From now on the editor finds this phone by itself, also after you restart the editor. Plug the cable in and it is used again. Other phones on the network are left alone.
 
+The app automatically requests Android’s low-latency mode while streaming over Wi-Fi. No extra setup is needed. [Why Wi-Fi can still stutter](Documentation~/WifiLatency.md) shows the timing measurements and explains when to use a cable.
+
 - **The phone is no longer found**: Android may turn wireless debugging off when the phone restarts or changes the network. Turn it on again; the editor does the rest.
 - **The phone is never found**: company and guest networks often keep devices apart. Use the cable there.
 - **Stop using Wi-Fi**: turn **Also use over Wi-Fi** off. Turn wireless debugging off as well when you no longer need it, and use it only on networks you trust.

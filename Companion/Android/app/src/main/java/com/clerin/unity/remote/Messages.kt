@@ -62,6 +62,8 @@ class GameState(val play: PlayState, val orientations: Int, private val flags: I
     val hasSound get() = flags and 4 != 0
     /** The game turns even if the user locked the phone's rotation. */
     val ignoresRotationLock get() = flags and 8 != 0
+    /** Only the editor knows which adb connection carries the tunnel. */
+    val isWireless get() = flags and 16 != 0
 }
 
 /** The sensors the game has enabled, and how it wants them. [accuracy] and [distance] are for the location, in meters. */

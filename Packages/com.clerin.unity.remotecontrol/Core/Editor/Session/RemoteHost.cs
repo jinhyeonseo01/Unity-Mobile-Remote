@@ -296,16 +296,18 @@ namespace Clerin.UnityRemote
             s_Heartbeat?.EditorUpdated();
             FollowPlay();
             var session = s_Session;
-            session?.Report(CurrentState(), s_Input.SensorRequest);
+            // The adb worker can change routes between the state report and the video update.
+            var wireless = s_Phone?.IsWireless ?? false;
+            session?.Report(CurrentState(wireless), s_Input.SensorRequest);
             PhoneProfiles.Update(session?.Device);
             if (s_Game is not { } game)
                 return;
-            game.Update(session, s_Phone?.IsWireless ?? false);
+            game.Update(session, wireless);
             if (session != null && game.Frames.IsCovered)
                 CoveredGameLimit.Wait();
         }
 
-        static GameState CurrentState()
+        static GameState CurrentState(bool wireless)
         {
             var play = s_Game == null ? RemotePlayState.Editing : EditorApplication.isPaused ? RemotePlayState.Paused : RemotePlayState.Playing;
             var flags = PlayerSettings.Android.renderOutsideSafeArea ? 0 : RemoteStateFlags.InsideSafeArea;
@@ -315,6 +317,8 @@ namespace Clerin.UnityRemote
                 flags |= RemoteStateFlags.ViewHidden;
             if (s_Game != null && RemoteSettings.Sound != RemoteSound.Computer)
                 flags |= RemoteStateFlags.Sound;
+            if (wireless)
+                flags |= RemoteStateFlags.Wireless;
             return new GameState(play, PhoneView.Orientations, flags, PlayerSettings.productName, Video?.Error);
         }
     }

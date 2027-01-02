@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- WifiManager.WifiLock while streaming video over wireless adb. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <!-- Asked for only when a game enables LocationSensor. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

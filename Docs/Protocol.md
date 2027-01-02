@@ -148,7 +148,9 @@ After connecting, the app first sends `DEVICE_INFO`, `ENVIRONMENT` and `LOCATION
 | KEYBOARD (43) | See the table below |
 
 - **Allowed orientations**: 1 portrait, 2 upside down, 4 landscape left, 8 landscape right.
-- **Flags**: 1 do not draw beside the cutouts, 2 the video has stopped because another tab covers the game, 4 connect the sound socket, 8 turn the screen even if the user locked the rotation.
+- **Flags**: 1 do not draw beside the cutouts, 2 the video has stopped because another tab covers the game, 4 connect the sound socket, 8 turn the screen even if the user locked the rotation, 16 the editor is using wireless adb.
+
+The app uses bit 16 to request low-latency Wi-Fi during foreground video playback. A phone can be on Wi-Fi while the tunnel uses USB, so the phone's network type cannot tell the two apart. Older editors leave the bit clear and older apps ignore it.
 
 **KEYBOARD (43)**: if the keyboard is not to be shown, nothing after the field number is sent.
 
@@ -176,7 +178,7 @@ App → editor
 | Type | Content |
 |---|---|
 | VIDEO_RECEIVED (20) | u64 frame number, i64 time received. Sent at once, as flow control waits for it |
-| VIDEO_SHOWN (21) | u64 frame number, i64 time decoded, i64 time it appeared on the screen. Not sent for skipped frames |
+| VIDEO_SHOWN (21) | u64 frame number, i64 time decoded, i64 target presentation time. The app schedules the frame without measuring physical display time. Skipped frames send no report |
 | VIDEO_NEED_KEY_FRAME (22) | No content |
 
 The editor captures no new frame while 2 frames (over USB) or 60 ms worth of frames (over wireless adb) are unanswered. A frame without an answer for 1 second counts as lost.

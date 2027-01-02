@@ -57,6 +57,31 @@ namespace Clerin.UnityRemote.Tests
         void Uses(string id, bool wireless = false) =>
             Eventually(() => m_Link.Status == PhoneStatus.Ready && m_Link.Id == id && m_Link.IsWireless == wireless && m_Adb.Tunnel(id) == k_Port, $"Expected to use {id}");
 
+        [TestCase("UsbFfs", false)]
+        [TestCase("host-46", true)]
+        [TestCase("other", null)]
+        public void ReverseListIdentifiesTheConnectionForOurSocket(string transport, bool? wireless)
+        {
+            var list = $"host-1 localabstract:other tcp:1234\nUsbFfs {Wire.DeviceSocket} tcp:99999\n" +
+                $"{transport}  {Wire.DeviceSocket}\ttcp:{k_Port}\r\n";
+            var tunnel = AdbClient.ParseReverse(list, Wire.DeviceSocket);
+            Assert.AreEqual(k_Port, tunnel.Port);
+            Assert.AreEqual(wireless, tunnel.IsWireless);
+        }
+
+        [Test]
+        public void ReloadKeepsTheSessionOnTheRightConnection()
+        {
+            m_Adb.Plug("A", "A");
+            m_Adb.SetTunnel("A", k_Port);
+            m_InUse = true;
+            Start(current: "A");
+            Uses("A");
+            m_Link.Dispose(false);
+            m_Link = null;
+            Assert.AreEqual(0, m_Moves);
+        }
+
         [Test]
         public void TheSamePhoneIsListedOnceAndUsesTheCable()
         {

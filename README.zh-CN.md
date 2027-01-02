@@ -76,7 +76,7 @@ cd "<Unity>\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools"
 
 </details>
 
-Wi-Fi 功能仍属试验性，偶尔会有短暂卡顿。参见[与数据线的比较](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md#通过-wi-fi-使用试验性)。
+Wi-Fi 功能仍属试验性。传输画面时，应用会自动请求 Wi-Fi 低延迟模式，但偶尔仍会出现短暂卡顿。参见 [Wi-Fi 画面卡顿的原因（英文）](Packages/com.clerin.unity.remotecontrol/Documentation~/WifiLatency.md)和[与数据线的比较](Packages/com.clerin.unity.remotecontrol/Documentation~/README.zh-CN.md#通过-wi-fi-使用试验性)。
 
 ## 支持的功能
 

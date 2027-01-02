@@ -1,10 +1,10 @@
 package com.clerin.unity.remote
 
 /**
- * Waits until the thread has ended, also when the waiting one is interrupted. [RemoteClient] interrupts its threads to end
- * a sleep, and that can arrive while they wait for another one here. Nobody would catch the exception, and the app would end.
+ * Playback teardown must finish before the decoder or audio track can be released.
+ * [RemoteClient] uses interrupts to wake sleeping workers. Consume those wakeups even during cleanup.
  */
-fun Thread.joinFully() {
+internal fun Thread.joinFully() {
     while (isAlive) {
         try {
             join()

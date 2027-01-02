@@ -100,6 +100,9 @@ class ProtocolTest {
         assertEquals(PlayState.PLAYING, state.play)
         assertEquals(5, state.orientations)
         assertTrue(state.viewHidden && state.hasSound && !state.insideSafeArea && !state.ignoresRotationLock)
+        assertTrue(!state.isWireless)
+        val wireless = EditorMessages.state(body("010114040044656d6f0000"))
+        assertTrue(wireless.isWireless && wireless.hasSound && !wireless.viewHidden)
         assertEquals("Demo", state.project)
         assertEquals("", state.error)
     }

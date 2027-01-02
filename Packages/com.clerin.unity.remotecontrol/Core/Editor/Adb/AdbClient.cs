@@ -179,19 +179,26 @@ namespace Clerin.UnityRemote
         public (int Port, bool? IsWireless) FindReverse(string serial, string deviceSocket)
         {
             using var client = OpenDevice(serial, 1000);
-            Request(client.GetStream(), "reverse:list-forward");
-            foreach (var line in ReadText(client.GetStream()).Split('\n'))
+            var stream = client.GetStream();
+            Request(stream, "reverse:list-forward");
+            return ParseReverse(ReadText(stream), deviceSocket);
+        }
+
+        internal static (int Port, bool? IsWireless) ParseReverse(string list, string deviceSocket)
+        {
+            foreach (var line in list.Split('\n'))
             {
                 var fields = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                if (fields.Length == 3 && fields[1] == deviceSocket && fields[2].StartsWith("tcp:") && int.TryParse(fields[2].Substring(4), out var port))
-                {
-                    // adbd lists the same tunnels over USB and Wi-Fi. The first field names the transport on the phone.
-                    if (fields[0] == "UsbFfs")
-                        return (port, false);
-                    if (fields[0].StartsWith("host-", StringComparison.Ordinal))
-                        return (port, true);
-                    return (port, null);
-                }
+                if (fields.Length != 3 || fields[1] != deviceSocket || !fields[2].StartsWith("tcp:", StringComparison.Ordinal))
+                    continue;
+                if (!ushort.TryParse(fields[2].Substring(4), out var port) || port == 0)
+                    continue;
+                // adbd lists the same tunnels over both connections. Only the first field identifies the transport.
+                if (fields[0] == "UsbFfs")
+                    return (port, false);
+                if (fields[0].StartsWith("host-", StringComparison.Ordinal))
+                    return (port, true);
+                return (port, null);
             }
             return default;
         }

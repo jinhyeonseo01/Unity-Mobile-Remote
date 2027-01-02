@@ -42,6 +42,8 @@ namespace Clerin.UnityRemote
         Sound = 4,
         /// <summary>The project turns the screen even if the user locked the rotation.</summary>
         IgnoreRotationLock = 8,
+        /// <summary>The current adb tunnel uses Wi-Fi.</summary>
+        Wireless = 16,
     }
 
     enum RemoteKey : byte { Back = 1 }

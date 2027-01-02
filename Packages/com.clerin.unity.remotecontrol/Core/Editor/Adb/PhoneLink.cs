@@ -296,25 +296,27 @@ namespace Clerin.UnityRemote
             var take = m_TakeNow;
             m_TakeNow = false;
             var (port, wireless) = m_Adb.FindReverse(route.Serial, Wire.DeviceSocket);
-            // For an unfamiliar transport name, bind once on selection, not on every idle check.
-            var reroute = port == m_HostPort && (wireless.HasValue ? wireless.Value != route.IsWireless : route != m_Route);
-            if (port != m_HostPort || reroute)
+            var ours = port == m_HostPort;
+            if (!ours && !take && IsTaken(port))
             {
-                if (!reroute && !take && IsTaken(port))
-                {
-                    SetStatus();
-                    return false;
-                }
+                SetStatus();
+                return false;
+            }
+
+            // For an unfamiliar transport name, bind once on selection, then trust that route until it changes.
+            var wrongRoute = wireless is bool known ? known != route.IsWireless : route != m_Route;
+            if (!ours || wrongRoute)
+            {
                 m_Adb.Reverse(route.Serial, Wire.DeviceSocket, m_HostPort);
                 route.MayHaveTunnel = true;
                 // Only now, so that the app comes here when it loses the other editor.
-                if (!reroute && take && port != 0)
+                if (!ours && take && port != 0)
                     OtherEditor.TakePhone(port);
             }
             m_OtherPort = 0;
             OtherProject = null;
             SetStatus();
-            return reroute;
+            return ours && wrongRoute;
         }
 
         /// <summary>Whether another editor has the phone, or had it a moment ago and will come back.</summary>
