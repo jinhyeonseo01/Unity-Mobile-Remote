@@ -163,7 +163,7 @@ class RemoteClient(private val listener: Listener) {
             } finally {
                 link.close()
                 video.close()
-                joinFully(video)
+                video.joinFully()
                 this.video = null
                 endSound()
                 listener.sensors(SensorRequest.NONE)
@@ -178,7 +178,7 @@ class RemoteClient(private val listener: Listener) {
         private fun endSound() {
             val old = sound ?: return
             old.close()
-            joinFully(old)
+            old.joinFully()
             sound = null
             listener.soundEnded()
         }
@@ -290,16 +290,6 @@ class RemoteClient(private val listener: Listener) {
         private const val STREAM_RETRY_MS = 200L
 
         fun nowUs() = System.nanoTime() / 1000
-
-        /** [stop] interrupts to end a sleep; it can arrive here too, but the thread is about to finish anyway. */
-        private fun joinFully(thread: Thread) {
-            while (thread.isAlive) {
-                try {
-                    thread.join()
-                } catch (_: InterruptedException) {
-                }
-            }
-        }
 
         private fun sleepQuietly(ms: Long) = try {
             Thread.sleep(ms)

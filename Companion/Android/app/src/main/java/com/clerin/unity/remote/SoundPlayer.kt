@@ -38,7 +38,7 @@ class SoundPlayer(private val audio: AudioManager, private val report: (Message)
 
         fun finish() {
             finished = true
-            join()
+            joinFully()
         }
 
         override fun run() {

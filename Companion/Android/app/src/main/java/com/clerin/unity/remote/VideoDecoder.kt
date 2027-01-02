@@ -178,7 +178,7 @@ class VideoDecoder(private val events: Events, private val refreshPeriodNs: () -
         fun close() {
             closing = true
             clock.stop()
-            output.join()
+            output.joinFully()
             try {
                 codec.stop()
             } catch (_: IllegalStateException) {
